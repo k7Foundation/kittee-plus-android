@@ -824,13 +824,29 @@ private fun inlineMarkdown(text: String): AnnotatedString = buildAnnotatedString
                     index++
                 }
             }
-            text.startsWith("_", index) && index + 1 < text.length && !text[index + 1].isWhitespace() -> {
-                val end = text.indexOf('_', index + 1)
+            (text[index] == '_' || text[index] == '*') &&
+                index + 1 < text.length && !text[index + 1].isWhitespace() -> {
+                val marker = text[index]
+                val end = text.indexOf(marker, index + 1)
                 if (end > index) {
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
                         append(text.substring(index + 1, end))
                     }
                     index = end + 1
+                } else {
+                    append(text[index])
+                    index++
+                }
+            }
+            text[index] == '[' -> {
+                val closeBracket = text.indexOf(']', index + 1)
+                val openParen = if (closeBracket > index) text.indexOf('(', closeBracket + 1) else -1
+                val closeParen = if (openParen > closeBracket) text.indexOf(')', openParen + 1) else -1
+                if (closeBracket > index && openParen == closeBracket + 1 && closeParen > openParen) {
+                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                        append(text.substring(index + 1, closeBracket))
+                    }
+                    index = closeParen + 1
                 } else {
                     append(text[index])
                     index++

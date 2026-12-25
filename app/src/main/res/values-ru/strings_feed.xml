@@ -21,6 +21,11 @@
     <string name="wysiwyg_italic">Курсив</string>
     <string name="wysiwyg_code">Код</string>
     <string name="wysiwyg_link">Ссылка</string>
+    <string name="wysiwyg_quote">Цитата</string>
+    <string name="wysiwyg_list">Список</string>
+    <string name="wysiwyg_preview_title">Предпросмотр</string>
+    <string name="wysiwyg_empty_preview">Пока нечего показать</string>
+    <string name="wysiwyg_placeholder_text">текст</string>
     <string name="comments_title">Комментарии</string>
     <string name="comments_hint">Ваш комментарий…</string>
     <string name="comments_send">Отправить комментарий</string>

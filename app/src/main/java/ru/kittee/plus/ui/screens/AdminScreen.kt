@@ -133,6 +133,7 @@ import ru.kittee.plus.ui.components.InfoBanner
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
+import ru.kittee.plus.ui.components.WysiwygEditor
 import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
 
@@ -1317,6 +1318,15 @@ private fun AdminMetric(icon: ImageVector, value: String) {
     }
 }
 
+/** Включение Markdown в админском композере при вводе типичного синтаксиса. */
+private fun looksLikeMarkdown(text: String): Boolean =
+    text.contains("**") ||
+        text.contains("`") ||
+        Regex("""(?m)^(#{1,6}\s|>\s|[-*]\s)""").containsMatchIn(text) ||
+        Regex("""\[[^\]]+]\([^)]+\)""").containsMatchIn(text) ||
+        Regex("""(?<!\*)\*[^*\n]+\*(?!\*)""").containsMatchIn(text) ||
+        Regex("""_[^_\n]+_""").containsMatchIn(text)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AdminPostComposerSheet(
@@ -1358,17 +1368,19 @@ private fun AdminPostComposerSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            WysiwygEditor(
                 value = body,
-                onValueChange = { body = it; error = null;
-                    if (body.contains("**") || body.contains("*") || body.contains("`")) {
+                onValueChange = { newBody ->
+                    body = newBody
+                    error = null
+                    if (looksLikeMarkdown(newBody)) {
                         markdown = true
                     }
                 },
-                placeholder = { Text(tr(R.string.admin_post_composer_placeholder)) },
+                placeholder = tr(R.string.admin_post_composer_placeholder),
                 minLines = 4,
                 maxLines = 8,
-                shape = MaterialTheme.shapes.large,
+                markdownEnabled = markdown,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))

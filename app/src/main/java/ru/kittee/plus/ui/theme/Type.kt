@@ -43,7 +43,7 @@ private fun kitteeTypeface(
 ): Typeface {
     val googleSansFlex = PlatformFont.Builder(context.assets, GOOGLE_SANS_FLEX_ASSET)
         .setWeight(weight)
-        .setFontVariationSettings("'ROND' $ROND_VALUE 'wght' $weight")
+        .setFontVariationSettings("'ROND' $ROND_VALUE, 'wght' $weight")
         .build()
     val robotoFlex = PlatformFont.Builder(context.assets, ROBOTO_FLEX_ASSET)
         .setWeight(weight)

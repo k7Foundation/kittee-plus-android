@@ -21,6 +21,11 @@
     <string name="wysiwyg_italic">Italic</string>
     <string name="wysiwyg_code">Code</string>
     <string name="wysiwyg_link">Link</string>
+    <string name="wysiwyg_quote">Quote</string>
+    <string name="wysiwyg_list">List</string>
+    <string name="wysiwyg_preview_title">Preview</string>
+    <string name="wysiwyg_empty_preview">Nothing to preview yet</string>
+    <string name="wysiwyg_placeholder_text">text</string>
     <string name="comments_title">Comments</string>
     <string name="comments_hint">Your comment…</string>
     <string name="comments_send">Send comment</string>

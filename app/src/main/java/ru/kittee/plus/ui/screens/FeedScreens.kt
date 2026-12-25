@@ -119,6 +119,7 @@ import ru.kittee.plus.ui.components.ReportDialog
 import ru.kittee.plus.ui.components.ReportTarget
 import ru.kittee.plus.ui.components.SubscriptionListMode
 import ru.kittee.plus.ui.components.SubscriptionsSheet
+import ru.kittee.plus.ui.components.WysiwygEditor
 import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
 import kotlinx.serialization.json.JsonPrimitive
@@ -332,13 +333,12 @@ fun ComposePostSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            WysiwygEditor(
                 value = body,
                 onValueChange = { body = it; error = null },
-                placeholder = { Text(tr(R.string.feed_post_hint)) },
+                placeholder = tr(R.string.feed_post_hint),
                 minLines = 4,
                 maxLines = 8,
-                shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
