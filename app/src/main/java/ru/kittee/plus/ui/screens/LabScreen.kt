@@ -23,8 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Memory
@@ -53,10 +52,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.vector.ImageVector
 import ru.kittee.plus.R
 import ru.kittee.plus.data.LabPrefs
 import ru.kittee.plus.ui.components.InfoBanner
+import ru.kittee.plus.ui.components.KitteeBottomBar
+import ru.kittee.plus.ui.components.KitteeTab
 
 /**
  * Kittee Lab — скрытое меню экспериментальных функций.
@@ -431,80 +431,27 @@ private fun TabLayoutOption(
 
 @Composable
 private fun TabLayoutPreview(layout: String) {
-    val floating = layout == LabPrefs.TAB_LAYOUT_FLOATING
-    val container = if (floating) MaterialTheme.colorScheme.surfaceContainerHigh
-    else MaterialTheme.colorScheme.surfaceContainer
+    val tabs = listOf(
+        KitteeTab(stringResource(R.string.feed_title), Icons.Rounded.Home),
+        KitteeTab(stringResource(R.string.chats_title), Icons.AutoMirrored.Rounded.Chat),
+        KitteeTab(stringResource(R.string.notif_title), Icons.Rounded.Notifications),
+        KitteeTab(stringResource(R.string.profile_title), Icons.Rounded.Person)
+    )
     Surface(
-        shape = if (floating) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
-        color = container,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = if (floating) 12.dp else 0.dp)
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (floating) 60.dp else 72.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PreviewTab(Icons.Rounded.Home, stringResource(R.string.feed_title), selected = true, showLabel = !floating)
-                PreviewTab(Icons.Rounded.Chat, stringResource(R.string.chats_title), selected = false, showLabel = !floating)
-            }
-            NewPostPreview(small = floating)
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PreviewTab(Icons.Rounded.Notifications, stringResource(R.string.notif_title), selected = false, showLabel = !floating)
-                PreviewTab(Icons.Rounded.Person, stringResource(R.string.profile_title), selected = false, showLabel = !floating)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreviewTab(icon: ImageVector, label: String, selected: Boolean, showLabel: Boolean) {
-    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(22.dp)
+        KitteeBottomBar(
+            tabs = tabs,
+            selectedTab = 0,
+            onTabClick = {},
+            tabLayout = layout,
+            notifications = 0,
+            onNewPost = {},
+            newPostLabel = stringResource(R.string.main_new_post),
+            applySystemInsets = false
         )
-        if (showLabel) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = tint,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun NewPostPreview(small: Boolean = false) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.size(if (small) 42.dp else 52.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp)
-            )
-        }
     }
 }
 

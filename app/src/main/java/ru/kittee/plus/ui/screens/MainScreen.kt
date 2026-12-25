@@ -9,36 +9,17 @@ package ru.kittee.plus.ui.screens
 import android.content.SharedPreferences
 import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -82,6 +62,8 @@ import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.ChatsViewModel
 import ru.kittee.plus.ui.ChatsViewModelFactory
+import ru.kittee.plus.ui.components.KitteeBottomBar
+import ru.kittee.plus.ui.components.KitteeTab
 import ru.kittee.plus.ui.FeedViewModel
 import ru.kittee.plus.ui.FeedViewModelFactory
 import ru.kittee.plus.ui.NotificationsViewModel
@@ -281,11 +263,6 @@ private fun LaunchedBack(onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { onBack() }
 }
 
-private data class MainTab(
-    val label: String,
-    val icon: ImageVector
-)
-
 @Composable
 private fun MainTabs(
     container: AppContainer,
@@ -416,10 +393,10 @@ private fun MainTabs(
     }
 
     val tabs = listOf(
-        MainTab(tr(R.string.feed_title), Icons.Rounded.Home),
-        MainTab(tr(R.string.chats_title), Icons.Rounded.Chat),
-        MainTab(tr(R.string.notif_title), Icons.Rounded.Notifications),
-        MainTab(tr(R.string.profile_title), Icons.Rounded.Person)
+        KitteeTab(tr(R.string.feed_title), Icons.Rounded.Home),
+        KitteeTab(tr(R.string.chats_title), Icons.AutoMirrored.Rounded.Chat),
+        KitteeTab(tr(R.string.notif_title), Icons.Rounded.Notifications),
+        KitteeTab(tr(R.string.profile_title), Icons.Rounded.Person)
     )
     var tabLayout by remember { mutableStateOf(LabPrefs.tabLayout(mainCtx)) }
     DisposableEffect(mainCtx) {
@@ -442,13 +419,14 @@ private fun MainTabs(
             translationX = 16.dp.toPx() * p
         },
         bottomBar = {
-            MainBottomBar(
+            KitteeBottomBar(
                 tabs = tabs,
                 selectedTab = selectedTab,
                 onTabClick = { selectedTab = it },
                 tabLayout = tabLayout,
                 notifications = notifications.unread,
-                onNewPost = { showComposer = true }
+                onNewPost = { showComposer = true },
+                newPostLabel = tr(R.string.main_new_post)
             )
         }
     ) { innerPadding ->
@@ -504,237 +482,6 @@ private fun MainTabs(
             onPosted = {
                 feedViewModel.refresh()
             }
-        )
-    }
-}
-
-/** Нижняя панель навигации с centrally размещённой кнопкой нового поста. */
-@Composable
-private fun MainBottomBar(
-    tabs: List<MainTab>,
-    selectedTab: Int,
-    onTabClick: (Int) -> Unit,
-    tabLayout: String,
-    notifications: Int,
-    onNewPost: () -> Unit
-) {
-    val floating = tabLayout == LabPrefs.TAB_LAYOUT_FLOATING
-    if (floating) {
-        FloatingBottomBar(
-            tabs = tabs,
-            selectedTab = selectedTab,
-            onTabClick = onTabClick,
-            notifications = notifications,
-            onNewPost = onNewPost
-        )
-    } else {
-        RegularBottomBar(
-            tabs = tabs,
-            selectedTab = selectedTab,
-            onTabClick = onTabClick,
-            notifications = notifications,
-            onNewPost = onNewPost
-        )
-    }
-}
-
-/** Обычная панель: вкладки с иконкой+текстом, кнопка нового поста в центре. */
-@Composable
-private fun RegularBottomBar(
-    tabs: List<MainTab>,
-    selectedTab: Int,
-    onTabClick: (Int) -> Unit,
-    notifications: Int,
-    onNewPost: () -> Unit
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(76.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.take(2).forEachIndexed { index, tab ->
-                    MainBottomTabItem(
-                        tab = tab,
-                        selected = selectedTab == index,
-                        onClick = { onTabClick(index) },
-                        badge = null,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-            NewPostButton(onClick = onNewPost)
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.drop(2).forEachIndexed { offset, tab ->
-                    val index = offset + 2
-                    MainBottomTabItem(
-                        tab = tab,
-                        selected = selectedTab == index,
-                        onClick = { onTabClick(index) },
-                        badge = if (index == 2 && notifications > 0) {
-                            if (notifications > 99) "99+" else notifications.toString()
-                        } else null,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Плавающая панель: только иконки, кнопка нового поста в центре. */
-@Composable
-private fun FloatingBottomBar(
-    tabs: List<MainTab>,
-    selectedTab: Int,
-    onTabClick: (Int) -> Unit,
-    notifications: Int,
-    onNewPost: () -> Unit
-) {
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.take(2).forEachIndexed { index, tab ->
-                    FloatingBottomTabItem(
-                        tab = tab,
-                        selected = selectedTab == index,
-                        onClick = { onTabClick(index) },
-                        badge = null
-                    )
-                }
-            }
-            NewPostButton(onClick = onNewPost, small = true)
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.drop(2).forEachIndexed { offset, tab ->
-                    val index = offset + 2
-                    FloatingBottomTabItem(
-                        tab = tab,
-                        selected = selectedTab == index,
-                        onClick = { onTabClick(index) },
-                        badge = if (index == 2 && notifications > 0) {
-                            if (notifications > 99) "99+" else notifications.toString()
-                        } else null
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Элемент вкладки на обычной панели. */
-@Composable
-private fun MainBottomTabItem(
-    tab: MainTab,
-    selected: Boolean,
-    onClick: () -> Unit,
-    badge: String? = null,
-    modifier: Modifier = Modifier
-) {
-    val iconColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        modifier
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            if (badge != null) {
-                BadgedBox(
-                    badge = { Badge { Text(badge) } }
-                ) {
-                    Icon(tab.icon, contentDescription = tab.label, tint = iconColor)
-                }
-            } else {
-                Icon(tab.icon, contentDescription = tab.label, tint = iconColor)
-            }
-            Text(
-                text = tab.label,
-                style = MaterialTheme.typography.labelSmall,
-                color = iconColor,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-/** Элемент вкладки на плавающей панели (только иконка). */
-@Composable
-private fun FloatingBottomTabItem(
-    tab: MainTab,
-    selected: Boolean,
-    onClick: () -> Unit,
-    badge: String? = null
-) {
-    val iconColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        Modifier
-            .size(48.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        if (badge != null) {
-            BadgedBox(
-                badge = { Badge { Text(badge) } }
-            ) {
-                Icon(tab.icon, contentDescription = tab.label, tint = iconColor, modifier = Modifier.size(24.dp))
-            }
-        } else {
-            Icon(tab.icon, contentDescription = tab.label, tint = iconColor, modifier = Modifier.size(24.dp))
-        }
-    }
-}
-
-/** Кнопка нового поста в центре панели. */
-@Composable
-private fun NewPostButton(onClick: () -> Unit, small: Boolean = false) {
-    Button(
-        onClick = onClick,
-        shape = CircleShape,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-        modifier = Modifier
-            .size(if (small) 48.dp else 56.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Add,
-            contentDescription = tr(R.string.main_new_post),
-            modifier = Modifier.size(26.dp)
         )
     }
 }
