@@ -41,12 +41,15 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,10 +74,12 @@ import ru.kittee.plus.data.userMessage
 import ru.kittee.plus.ui.ChatsViewModel
 import ru.kittee.plus.ui.components.InitialAvatar
 import ru.kittee.plus.ui.components.InfoBanner
+import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatsScreen(
     viewModel: ChatsViewModel,
@@ -82,27 +88,33 @@ fun ChatsScreen(
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showNewChat by remember { mutableStateOf(false) }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     LaunchedEffect(Unit) { viewModel.ensureLoaded() }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Чаты", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        "Шифрование сообщений работает прозрачно",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = { viewModel.loadChats() }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Обновить чаты")
-                }
-            }
+    Scaffold(
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = { Text("Чаты") },
+                subtitle = { Text("Личные и групповые диалоги") },
+                actions = {
+                    IconButton(onClick = { viewModel.loadChats() }) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить чаты")
+                    }
+                },
+                scrollBehavior = scrollBehavior
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showNewChat = true },
+                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                text = { Text("Новый чат") }
+            )
+        }
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when {
                 ui.loading && ui.chats.isEmpty() -> KitteeLoading("Загружаем чаты…")
                 ui.error != null && ui.chats.isEmpty() -> KitteeError(
@@ -118,7 +130,7 @@ fun ChatsScreen(
                 }
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(ui.chats, key = { it.id }) { chat ->
@@ -127,34 +139,20 @@ fun ChatsScreen(
                 }
             }
         }
-
-        ExtendedFloatingActionButton(
-            onClick = { showNewChat = true },
-            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-            text = { Text("Новый чат") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = 72.dp)
-        )
     }
 
     if (showNewChat) {
         NewChatDialog(
             onDismiss = { showNewChat = false },
-            onCreate = { userId, onDone ->
-                viewModel.createChat(userId) { result ->
-                    result.onSuccess {
+            onCreate = { target, onDone ->
+                viewModel.createChat(target) { result ->
+                    result.onSuccess { successMessage ->
                         onDone(null)
                         showNewChat = false
                         viewModel.loadChats()
-                        Toast.makeText(context, "Чат создан", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, successMessage, Toast.LENGTH_LONG).show()
                     }.onFailure { error ->
-                        if (error is ApiException && error.code == "chat_request_required") {
-                            onDone(null)
-                            showNewChat = false
-                            viewModel.loadChats()
-                            Toast.makeText(context, error.userMessage(), Toast.LENGTH_LONG).show()
-                        } else {
-                            onDone(error.userMessage())
-                        }
+                        onDone(error.userMessage())
                     }
                 }
             }
@@ -167,7 +165,7 @@ private fun ChatRow(chat: ChatDto, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -182,13 +180,23 @@ private fun ChatRow(chat: ChatDto, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        chat.titleValue(),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            chat.titleValue(),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        val peerBadges = chat.peerBadgeUrls()
+                        if (peerBadges.isNotEmpty()) {
+                            Spacer(Modifier.width(6.dp))
+                            KitteeBadges(badgeUrls = peerBadges, size = 16.dp)
+                        }
+                    }
                     if (chat.type.equals("group", ignoreCase = true)) {
                         Surface(
                             shape = CircleShape,
@@ -229,9 +237,9 @@ private fun ChatRow(chat: ChatDto, onClick: () -> Unit) {
 @Composable
 private fun NewChatDialog(
     onDismiss: () -> Unit,
-    onCreate: (Long, (String?) -> Unit) -> Unit
+    onCreate: (String, (String?) -> Unit) -> Unit
 ) {
-    var userId by remember { mutableStateOf("") }
+    var target by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     AlertDialog(
@@ -240,20 +248,20 @@ private fun NewChatDialog(
         text = {
             Column {
                 Text(
-                    "Введите ID пользователя, чтобы открыть личный чат. Если пользователь не друг и его приватность — «Запрос», сервер отправит запрос на чат.",
+                    "Введите ID пользователя или @username, чтобы открыть личный чат. Если пользователь не друг и его приватность — «Запрос», сервер отправит запрос на чат.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    value = userId,
+                    value = target,
                     onValueChange = { value ->
-                        userId = value.filter { it.isDigit() }
+                        target = value.filter { it.isLetterOrDigit() || it == '_' || it == '@' }.take(33)
                         error = null
                     },
-                    label = { Text("ID пользователя") },
+                    label = { Text("ID или @username") },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
                 )
                 val err = error
@@ -266,12 +274,12 @@ private fun NewChatDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val id = userId.toLongOrNull()
-                    if (id == null || id <= 0) {
-                        error = "Введите числовой ID"
+                    val value = target.trim()
+                    if (value.isEmpty() || !Regex("^@?[A-Za-z0-9_]+$").matches(value)) {
+                        error = "Введите числовой ID или @username (латиница, цифры, _)"
                     } else {
                         busy = true
-                        onCreate(id) { message ->
+                        onCreate(value) { message ->
                             busy = false
                             error = message
                         }
@@ -432,12 +440,21 @@ private fun MessageBubble(message: MessageDto, isMine: Boolean) {
         }
         Column(horizontalAlignment = if (isMine) Alignment.End else Alignment.Start) {
             if (!isMine) {
-                Text(
-                    message.senderNameValue(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                val senderBadges = message.senderBadgeUrls()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
-                )
+                ) {
+                    Text(
+                        message.senderNameValue(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (senderBadges.isNotEmpty()) {
+                        Spacer(Modifier.width(4.dp))
+                        KitteeBadges(badgeUrls = senderBadges, size = 14.dp)
+                    }
+                }
             }
             Surface(
                 shape = RoundedCornerShape(

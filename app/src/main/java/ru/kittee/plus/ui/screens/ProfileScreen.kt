@@ -40,14 +40,17 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,6 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ru.kittee.plus.data.KitteeApi
+import ru.kittee.plus.data.formatUtc
 import ru.kittee.plus.data.userMessage
 import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.AppViewModel
@@ -76,6 +80,7 @@ import ru.kittee.plus.ui.components.InfoBanner
 import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.ProfileHeader
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     api: KitteeApi,
@@ -147,33 +152,30 @@ fun ProfileScreen(
     val name = me.displayName?.ifBlank { null } ?: me.login ?: "?"
     val badgeUrls = me.badgeUrls()
 
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = { Text("Профиль") },
+                subtitle = { Text("@${me.login ?: "unknown"}") },
+                actions = {
+                    IconButton(onClick = { app.refreshMe() }) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить профиль")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(innerPadding)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Профиль",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = { app.refreshMe() }) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Обновить профиль")
-            }
-        }
-
         Card(
             shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -220,6 +222,24 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val registeredAt = formatUtc(me.createdAt)
+                    if (registeredAt.isNotBlank()) {
+                        Text(
+                            "На Kittee с $registeredAt",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    // KV — статус аккаунта, а не бейдж: только текстовая пометка на профиле.
+                    if (me.kv || me.originalKvUser || me.accountMigrated) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Аккаунт был мигрирован из Kittee Videos",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     if (!me.email.isNullOrBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -246,9 +266,6 @@ fun ProfileScreen(
                     val chips = buildList {
                         if (me.isAdmin && badgeUrls.isEmpty()) add("Администратор")
                         if (me.isBot) add("Бот" + (me.botKind?.let { " · $it" } ?: ""))
-                        if (me.kv) add("KV")
-                        if (me.originalKvUser) add("Оригинальный пользователь Kittee Videos")
-                        if (me.accountMigrated) add("Аккаунт перенесён")
                     }
                     if (chips.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
@@ -302,7 +319,7 @@ fun ProfileScreen(
         Spacer(Modifier.height(16.dp))
         Card(
             shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -356,15 +373,8 @@ fun ProfileScreen(
             }
         }
 
-        Spacer(Modifier.height(18.dp))
-        Text(
-            text = "Kittee Plus · AGPL-3.0-or-later · данные аккаунта хранятся на выбранном инстансе",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
+        Spacer(Modifier.height(12.dp))
+    }
     }
 
     if (showEditName) {

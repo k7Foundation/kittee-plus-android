@@ -26,6 +26,8 @@ class KitteeApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Глобальный краш-хендлер: сохраняет отчёт и показывает экран сбоя.
+        CrashLogger.install(this)
         container = AppContainer(this)
     }
 

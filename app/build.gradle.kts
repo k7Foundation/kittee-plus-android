@@ -35,6 +35,10 @@ android {
     buildFeatures {
         compose = true
     }
+    androidResources {
+        // Noto 3D Emoji и вариативные шрифты подключаются из assets через Font.Builder.
+        noCompress += "ttf"
+    }
 }
 
 dependencies {

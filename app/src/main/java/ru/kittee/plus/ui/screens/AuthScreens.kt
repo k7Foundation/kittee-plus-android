@@ -32,8 +32,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -133,11 +136,17 @@ fun AuthScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
-                    Text(
-                        text = "Инстанс: $instanceName",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(start = 14.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Dns, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Инстанс: $instanceName",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
 
@@ -162,7 +171,7 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .widthIn(max = 520.dp),
                 shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     if (registrationEnabled) {
@@ -194,13 +203,18 @@ fun AuthScreen(
                     Spacer(Modifier.height(20.dp))
 
                     if (registerMode) {
+                        InfoBanner(
+                            text = "Прочитайте условия использования перед тем как создать аккаунт",
+                            onClick = { onOpenLegal("terms") }
+                        )
+                        Spacer(Modifier.height(16.dp))
                         OutlinedTextField(
                             value = email,
                             onValueChange = { email = it; localError = null },
                             label = { Text("Email") },
                             leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                             singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            shape = MaterialTheme.shapes.large,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(10.dp))
@@ -209,7 +223,7 @@ fun AuthScreen(
                             onValueChange = { login = it; localError = null },
                             label = { Text("Логин (3–32 символа, a-z, 0-9, _)") },
                             singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            shape = MaterialTheme.shapes.large,
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
@@ -218,7 +232,7 @@ fun AuthScreen(
                             onValueChange = { identifier = it; localError = null },
                             label = { Text("Логин или email") },
                             singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            shape = MaterialTheme.shapes.large,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -239,7 +253,7 @@ fun AuthScreen(
                         },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.large,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -283,7 +297,7 @@ fun AuthScreen(
                             }
                         },
                         enabled = !state.authLoading,
-                        shape = MaterialTheme.shapes.large,
+                        shape = CircleShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp)
@@ -295,31 +309,24 @@ fun AuthScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(10.dp))
+                        } else {
+                            Icon(
+                                imageVector = if (registerMode) Icons.Rounded.PersonAdd else Icons.Rounded.Login,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
                         }
                         Text(if (registerMode) "Создать аккаунт" else "Войти", style = MaterialTheme.typography.labelLarge)
-                    }
-
-                    if (state.config?.requireEmailVerification == true) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            "На этом инстансе требуется подтверждение почты.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onOpenLegal("privacy") }) { Text("Конфиденциальность") }
-                TextButton(onClick = { onOpenLegal("terms") }) { Text("Условия") }
+                TextButton(onClick = { onOpenLegal("terms") }) { Text("Условия использования") }
             }
-            Text(
-                text = "Kittee Plus · AGPL-3.0-or-later",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -547,7 +554,7 @@ fun InstanceManagerDialog(
             Text("Менеджер инстансов", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Официальный инстанс Kittee Plus подключён по умолчанию. Свои инстансы проверяются через GET /config.",
+                "Официальный инстанс Kittee Plus подключён по умолчанию. Свои инстансы проверяются автоматически.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -611,48 +618,16 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
         }
     }
 
-    Spacer(Modifier.height(12.dp))
-    val active = state.instances.firstOrNull { it.id == state.activeInstanceId }
-    if (active != null) {
-        Card(
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Активный инстанс", style = MaterialTheme.typography.titleMedium)
-                Text(active.url, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val cfg = state.config
-                if (cfg != null) {
-                    Text(
-                        "service=${cfg.service} · api=${cfg.apiVersion} · ${cfg.apiBase}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "Регистрация: ${if (cfg.registrationEnabled) "вкл" else "выкл"} · подтверждение почты: ${if (cfg.requireEmailVerification) "да" else "нет"} · KV: ${if (cfg.kvSupported) "да" else "нет"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                val err = state.configError
-                if (!err.isNullOrBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    InfoBanner("Конфиг не загружен: $err", isError = true)
-                }
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = { app.refreshConfig() }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Проверить конфиг")
-                }
-            }
-        }
+    val configError = state.configError
+    if (!configError.isNullOrBlank()) {
+        Spacer(Modifier.height(8.dp))
+        InfoBanner("Не удалось загрузить конфиг инстанса: $configError", isError = true)
     }
 
     Spacer(Modifier.height(12.dp))
     FilledTonalButton(
         onClick = { showAdd = !showAdd; addError = null },
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth()
     ) {
         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -672,6 +647,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                     onValueChange = { newName = it },
                     label = { Text("Название (необязательно)") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
@@ -680,6 +656,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                     onValueChange = { newUrl = it; addError = null },
                     label = { Text("URL инстанса (https://…)") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
                 )
                 val err = addError
@@ -705,6 +682,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                         }
                     },
                     enabled = !adding && newUrl.trim().length > 8,
+                    shape = CircleShape,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (adding) {
@@ -728,7 +706,7 @@ private fun InstanceRow(
     Surface(
         onClick = onSelect,
         shape = MaterialTheme.shapes.large,
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth()
     ) {

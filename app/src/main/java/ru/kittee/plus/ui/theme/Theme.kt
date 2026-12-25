@@ -13,9 +13,11 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
@@ -34,9 +36,14 @@ fun KitteePlusTheme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    // Любая ошибка загрузки кастомных шрифтов на конкретном устройстве/OEM не должна
+    // ронять приложение — в этом случае откатываемся на стандартную типографику Material.
+    val typography = remember(context) {
+        runCatching { kitteeTypography(context) }.getOrDefault(Typography())
+    }
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         darkTheme -> KitteeDarkColorScheme
@@ -47,7 +54,7 @@ fun KitteePlusTheme(
         colorScheme = colorScheme,
         motionScheme = MotionScheme.expressive(),
         shapes = KitteeShapes,
-        typography = KitteeTypography,
+        typography = typography,
         content = content
     )
 }

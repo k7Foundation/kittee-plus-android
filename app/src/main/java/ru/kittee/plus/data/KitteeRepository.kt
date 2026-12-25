@@ -54,7 +54,8 @@ fun Throwable.userMessage(): String = when (this) {
         "posts_mobile_only" -> "Публикация доступна только из мобильного клиента"
         "posts_private" -> "Публикации пользователя скрыты"
         "profile_private" -> "Профиль пользователя закрыт"
-        "chat_request_required" -> "Пользователь принимает сообщения только по запросу — запрос на чат отправлен"
+        "chat_request_required" -> "Пользователь принимает сообщения только по запросу"
+        "chat_request_pending" -> "Запрос на чат ещё не принят — писать можно после принятия"
         "messages_disabled" -> "Пользователь отключил личные сообщения"
         "forbidden_admin" -> "Требуются права администратора"
         "invalid_instance" -> serverMessage
@@ -364,7 +365,34 @@ class KitteeApi(private val repo: KitteeRepository) {
         return decode(repo.request("POST", "/register", body, auth = false))
     }
 
-    suspend fun me(): UserDto = decode(repo.request("GET", "/me"))
+    suspend fun me(): UserDto {
+        val me = decode<UserDto>(repo.request("GET", "/me"))
+        // `/me` отдаёт только `banner` (продвинутый баннер), а обычный `banner_url`
+        // и полный набор полей живёт в `/users/{id}/profile` — объединяем ответы.
+        val profile = me.id?.let { id -> runCatching { userProfile(id) }.getOrNull() }
+            ?: return me
+        return me.copy(
+            avatarUrl = me.avatarUrl?.takeIf { it.isNotBlank() } ?: profile.avatarUrl,
+            bannerUrl = profile.bannerUrl ?: me.bannerUrl,
+            createdAt = me.createdAt ?: profile.createdAt,
+            badges = profile.badges ?: me.badges,
+            followers = profile.followers ?: me.followers,
+            following = profile.following ?: me.following,
+            posts = profile.posts ?: me.posts,
+            kv = me.kv || profile.kv,
+            originalKvUser = me.originalKvUser || profile.originalKvUser,
+            accountMigrated = me.accountMigrated || profile.accountMigrated,
+            email = me.email?.takeIf { it.isNotBlank() } ?: profile.email,
+            displayUsername = me.displayUsername?.takeIf { it.isNotBlank() } ?: profile.displayUsername
+        )
+    }
+
+    suspend fun userProfile(id: Long): UserDto {
+        val root = repo.request("GET", "/users/$id/profile")
+        val obj = root as? JsonObject
+        val inner = (obj?.get("user") ?: obj?.get("profile") ?: obj?.get("data")) as? JsonObject
+        return decode(inner ?: root)
+    }
 
     suspend fun updateMe(displayName: String): JsonElement =
         repo.request("PATCH", "/me", buildJsonObject { put("display_name", displayName) })
@@ -485,8 +513,22 @@ class KitteeApi(private val repo: KitteeRepository) {
     suspend fun sendMessage(chatId: Long, body: String): JsonElement =
         repo.request("POST", "/chats/$chatId/messages", buildJsonObject { put("body", body) })
 
-    suspend fun createChat(userId: Long): JsonElement =
-        repo.request("POST", "/chats", buildJsonObject { put("user_id", userId) })
+    /** Личный чат: `user_id` может быть числовым ID или username (`@name` / `name`). */
+    suspend fun createChat(userId: String): JsonElement =
+        repo.request("POST", "/chats", buildJsonObject { putUserId(userId) })
+
+    /** Запрос на чат, если приватность собеседника требует подтверждения (`type: "request"`). */
+    suspend fun sendChatRequest(userId: String): JsonElement =
+        repo.request("POST", "/chats", buildJsonObject {
+            put("type", "request")
+            putUserId(userId)
+        })
+
+    private fun kotlinx.serialization.json.JsonObjectBuilder.putUserId(raw: String) {
+        val value = raw.trim()
+        val numeric = value.toLongOrNull()
+        if (numeric != null) put("user_id", numeric) else put("user_id", value)
+    }
 
     suspend fun notifications(): NotificationsPage {
         val root = repo.request("GET", "/notifications?limit=30&offset=0")

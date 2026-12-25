@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLogger.clearMarker(this)
         enableEdgeToEdge()
         handleDeepLink(intent)
         val container = (application as KitteeApp).container

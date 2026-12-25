@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.kittee.plus.data.ApiException
 import ru.kittee.plus.data.ChatDto
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
@@ -98,11 +99,23 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
         }
     }
 
-    fun createChat(userId: Long, onResult: (Result<Unit>) -> Unit) {
+    fun createChat(userId: String, onResult: (Result<String>) -> Unit) {
         viewModelScope.launch {
-            val result = runCatching { api.createChat(userId) }
+            val result = runCatching {
+                try {
+                    api.createChat(userId)
+                    "Чат создан"
+                } catch (e: ApiException) {
+                    if (e.code == "chat_request_required") {
+                        api.sendChatRequest(userId)
+                        "Запрос на чат отправлен — писать можно после принятия"
+                    } else {
+                        throw e
+                    }
+                }
+            }
             if (result.isSuccess) refreshChatsQuietly()
-            onResult(result.map { Unit })
+            onResult(result)
         }
     }
 

@@ -52,6 +52,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -60,6 +61,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -102,6 +106,7 @@ import ru.kittee.plus.ui.components.KitteeLoading
 import ru.kittee.plus.ui.components.PostCard
 import ru.kittee.plus.ui.components.ProfileHeader
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedScreen(
     state: AppUiState,
@@ -113,6 +118,9 @@ fun FeedScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var pendingDelete by remember { mutableStateOf<PostDto?>(null) }
+    val topBarState = rememberTopAppBarState()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topBarState)
+    val greetingName = state.me?.displayName?.ifBlank { state.me?.login } ?: "друг"
 
     LaunchedEffect(Unit) { feedViewModel.ensureLoaded() }
     LaunchedEffect(ui.actionError) {
@@ -133,30 +141,29 @@ fun FeedScreen(
             }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    val name = state.me?.displayName?.ifBlank { state.me?.login } ?: "друг"
-                    Text(
-                        text = "Привет, $name!",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = "Смотри, что происходит в Kittee",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = { feedViewModel.refresh() }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Обновить ленту")
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = { Text("Привет, $greetingName!") },
+                subtitle = { Text("Смотри, что происходит в Kittee") },
+                actions = {
+                    IconButton(onClick = { feedViewModel.refresh() }) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить ленту")
+                    }
+                },
+                scrollBehavior = scrollBehavior
+            )
+        }
+    ) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 6.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -168,61 +175,60 @@ fun FeedScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(4.dp))
-        }
 
-        when {
-            ui.loading && ui.posts.isEmpty() -> KitteeLoading("Загружаем ленту…")
-            ui.error != null && ui.posts.isEmpty() -> KitteeError(
-                message = ui.error ?: "Ошибка загрузки",
-                onRetry = { feedViewModel.refresh() }
-            )
-            ui.posts.isEmpty() && ui.loadedOnce -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    KitteeEmpty(
-                        title = "Здесь пока тихо",
-                        subtitle = when (ui.mode) {
-                            FeedMode.RECOMMENDATIONS -> "Рекомендации появятся, когда будет больше публикаций"
-                            FeedMode.PUBLIC -> "Публичных публикаций пока нет — будьте первым!"
-                            else -> "Подпишитесь на других или напишите первый пост"
-                        }
-                    )
-                }
-            }
-            else -> LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                items(ui.posts, key = { it.id }) { post ->
-                    PostCard(
-                        post = post,
-                        currentUserId = state.me?.id,
-                        onLike = { feedViewModel.toggleLike(post) },
-                        onComments = { onOpenPost(post) },
-                        onDelete = if (state.me?.id != null && post.authorIdValue() == state.me?.id) {
-                            { pendingDelete = post }
-                        } else null,
-                        onAuthorClick = { onOpenProfile(post.authorLoginValue()) }
-                    )
-                }
-                item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center
+            when {
+                ui.loading && ui.posts.isEmpty() -> KitteeLoading("Загружаем ленту…")
+                ui.error != null && ui.posts.isEmpty() -> KitteeError(
+                    message = ui.error ?: "Ошибка загрузки",
+                    onRetry = { feedViewModel.refresh() }
+                )
+                ui.posts.isEmpty() && ui.loadedOnce -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        when {
-                            ui.loadingMore -> CircularProgressIndicator(modifier = Modifier.size(28.dp))
-                            !ui.endReached -> OutlinedButton(
-                                onClick = { feedViewModel.loadMore() },
-                                shape = CircleShape
-                            ) { Text("Загрузить ещё") }
+                        KitteeEmpty(
+                            title = "Здесь пока тихо",
+                            subtitle = when (ui.mode) {
+                                FeedMode.RECOMMENDATIONS -> "Рекомендации появятся, когда будет больше публикаций"
+                                FeedMode.PUBLIC -> "Публичных публикаций пока нет — будьте первым!"
+                                else -> "Подпишитесь на других или напишите первый пост"
+                            }
+                        )
+                    }
+                }
+                else -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    items(ui.posts, key = { it.id }) { post ->
+                        PostCard(
+                            post = post,
+                            currentUserId = state.me?.id,
+                            onLike = { feedViewModel.toggleLike(post) },
+                            onComments = { onOpenPost(post) },
+                            onDelete = if (state.me?.id != null && post.authorIdValue() == state.me?.id) {
+                                { pendingDelete = post }
+                            } else null,
+                            onAuthorClick = { onOpenProfile(post.authorLoginValue()) }
+                        )
+                    }
+                    item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when {
+                                ui.loadingMore -> CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                !ui.endReached -> OutlinedButton(
+                                    onClick = { feedViewModel.loadMore() },
+                                    shape = CircleShape
+                                ) { Text("Загрузить ещё") }
+                            }
                         }
                     }
                 }
@@ -560,18 +566,28 @@ private fun CommentRow(
         Spacer(Modifier.width(10.dp))
         Surface(
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.weight(1f)
         ) {
             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        comment.authorNameValue(),
-                        style = MaterialTheme.typography.titleSmall,
+                    Row(
                         modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            comment.authorNameValue(),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val badges = comment.authorBadgeUrls()
+                        if (badges.isNotEmpty()) {
+                            Spacer(Modifier.width(5.dp))
+                            KitteeBadges(badgeUrls = badges, size = 16.dp)
+                        }
+                    }
                     Text(
                         formatUtc(comment.createdAt),
                         style = MaterialTheme.typography.labelSmall,
@@ -693,19 +709,22 @@ fun PublicProfileScreen(
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                val registered = formatUtc(u.createdAt)
+                                if (registered.isNotBlank()) {
+                                    Text(
+                                        "На Kittee с $registered",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 if (u.migratedFromKv) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                                    ) {
-                                        Text(
-                                            "Оригинальный пользователь Kittee Videos · аккаунт перенесён",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        "Аккаунт был мигрирован из Kittee Videos",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 Row(

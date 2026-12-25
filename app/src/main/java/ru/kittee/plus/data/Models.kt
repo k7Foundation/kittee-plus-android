@@ -19,6 +19,7 @@ import kotlinx.serialization.json.intOrNull
 
 const val OFFICIAL_INSTANCE_ID = "official"
 const val OFFICIAL_INSTANCE_URL = "https://kitteeplus.nikiya.xyz"
+const val DEFAULT_BANNER_PATH = "/assets/standartbanner.png"
 
 /**
  * Сервер возвращает медиа-пути относительно корня инстанса
@@ -123,7 +124,9 @@ data class UserDto(
         val usable = fromBanner?.takeIf {
             it.isNotBlank() && (it.startsWith("/") || it.startsWith("http", true) || it.startsWith("//") || it.contains("."))
         }
-        return usable ?: bannerUrl
+        // `/me` не отдаёт banner_url, поэтому баннер берётся из профиля `/users/{id}/profile`;
+        // если пользовательского баннера нет — показываем стандартный баннер инстанса.
+        return usable ?: bannerUrl?.takeIf { it.isNotBlank() } ?: DEFAULT_BANNER_PATH
     }
 
     fun badgeUrls(): List<String> = badges.stringList().mapNotNull { MediaUrl.resolve(it) }
@@ -187,7 +190,9 @@ data class CommentDto(
     @SerialName("author_id") val authorId: Long? = null,
     val login: String? = null,
     @SerialName("display_name") val displayName: String? = null,
+    @SerialName("display_username") val displayUsername: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
+    val badges: JsonElement? = null,
     val user: UserDto? = null,
     val author: UserDto? = null
 ) {
@@ -195,8 +200,13 @@ data class CommentDto(
     fun authorIdValue(): Long? = authorId ?: userId ?: author?.id ?: user?.id
     fun authorLoginValue(): String = login ?: author?.login ?: user?.login ?: "unknown"
     fun authorNameValue(): String =
-        displayName ?: author?.displayName ?: user?.displayName ?: authorLoginValue()
+        displayName?.ifBlank { null } ?: author?.displayName?.ifBlank { null }
+        ?: displayUsername?.ifBlank { null } ?: author?.displayUsername?.ifBlank { null }
+        ?: authorLoginValue()
     fun authorAvatarValue(): String? = avatarUrl ?: author?.avatarUrl ?: user?.avatarUrl
+    fun authorBadgeUrls(): List<String> =
+        (authorUser()?.badgeUrls().orEmpty() + badges.stringList().mapNotNull { MediaUrl.resolve(it) })
+            .distinct()
 }
 
 @Serializable
@@ -231,6 +241,10 @@ data class ChatDto(
     }
 
     fun timestampValue(): String? = updatedAt ?: createdAt
+
+    /** Бейджи собеседника/создателя чата (из вложенного пользователя). */
+    fun peerBadgeUrls(): List<String> =
+        (peer?.badgeUrls().orEmpty() + otherUser?.badgeUrls().orEmpty() + user?.badgeUrls().orEmpty()).distinct()
 }
 
 @Serializable
@@ -246,14 +260,20 @@ data class MessageDto(
     val user: UserDto? = null,
     val sender: UserDto? = null,
     @SerialName("display_name") val displayName: String? = null,
-    @SerialName("avatar_url") val avatarUrl: String? = null
+    @SerialName("display_username") val displayUsername: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val badges: JsonElement? = null
 ) {
     fun textValue(): String = body ?: text ?: ""
     fun senderIdValue(): Long? = senderId ?: fromId ?: userId ?: sender?.id ?: user?.id
     fun senderNameValue(): String =
-        displayName ?: sender?.displayName ?: sender?.login ?: login
-        ?: user?.displayName ?: user?.login ?: "Пользователь"
+        displayName?.ifBlank { null } ?: sender?.displayName?.ifBlank { null }
+        ?: displayUsername?.ifBlank { null } ?: sender?.displayUsername?.ifBlank { null }
+        ?: sender?.login ?: login ?: user?.displayName?.ifBlank { null } ?: user?.login ?: "Пользователь"
     fun senderAvatarValue(): String? = avatarUrl ?: sender?.avatarUrl ?: user?.avatarUrl
+    fun senderBadgeUrls(): List<String> =
+        ((sender ?: user)?.badgeUrls().orEmpty() + badges.stringList().mapNotNull { MediaUrl.resolve(it) })
+            .distinct()
 }
 
 @Serializable
@@ -264,12 +284,24 @@ data class NotificationDto(
     val params: Map<String, JsonElement> = emptyMap(),
     @SerialName("actor_id") val actorId: Long? = null,
     @SerialName("actor_login") val actorLogin: String? = null,
+    @SerialName("actor_avatar_url") val actorAvatarUrl: String? = null,
+    @SerialName("actor_badges") val actorBadges: JsonElement? = null,
     @SerialName("post_id") val postId: Long? = null,
     val message: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("read_at") val readAt: String? = null
 ) {
     val isRead: Boolean get() = !readAt.isNullOrBlank()
+
+    fun actorNameValue(): String {
+        val actor = params["actor"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
+            ?: actorLogin?.let { if (it.startsWith("@")) it else "@$it" }
+            ?: "Кто-то"
+        return actor
+    }
+
+    fun actorBadgeUrls(): List<String> =
+        actorBadges.stringList().mapNotNull { MediaUrl.resolve(it) }
 
     fun localizedText(): String {
         val actor = params["actor"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
