@@ -63,6 +63,10 @@ class CrashActivity : ComponentActivity() {
         const val EXTRA_SUMMARY = "crash_summary"
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

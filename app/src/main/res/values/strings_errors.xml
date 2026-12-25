@@ -41,5 +41,9 @@
     <string name="err_cannot_delete_self">You cannot delete your own account</string>
     <string name="err_invalid_muted_until">Mute end time must be in the future</string>
     <string name="err_invalid_muted_reason">Mute reason must be at most 500 characters</string>
-    <string name="err_invalid_reason">Reason must be at most 500 characters</string>
+    <string name="err_invalid_reason">Reason is missing or too long</string>
+    <string name="err_invalid_target">Invalid report target</string>
+    <string name="err_invalid_details">Report details must be at most 2000 characters</string>
+    <string name="err_bad_request">Invalid request</string>
+    <string name="err_invalid_username">Invalid username</string>
 </resources>

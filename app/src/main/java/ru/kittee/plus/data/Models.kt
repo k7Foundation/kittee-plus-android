@@ -110,11 +110,22 @@ data class UserDto(
     @SerialName("created_at") val createdAt: String? = null,
     val followers: JsonElement? = null,
     val following: JsonElement? = null,
+    val subscribers: JsonElement? = null,
+    val subscriptions: JsonElement? = null,
+    @SerialName("is_subscribed") val isSubscribed: Boolean = false,
+    @SerialName("is_mutual") val isMutual: Boolean = false,
+    @SerialName("is_self") val isSelf: Boolean = false,
     val posts: JsonElement? = null,
     @SerialName("posts_list") val postsList: List<PostDto>? = null
 ) {
     fun nameValue(): String =
         displayName?.ifBlank { null } ?: displayUsername?.ifBlank { null } ?: login?.let { "@$it" } ?: AppLocale.get(R.string.common_user_fallback)
+
+    fun subscriberCount(): Int = subscribers.asIntOrNull() ?: followers.asIntOrNull() ?: 0
+    fun subscriptionCount(): Int = subscriptions.asIntOrNull() ?: following.asIntOrNull() ?: 0
+    fun postCount(): Int = posts.asIntOrNull() ?: postsList?.size ?: 0
+    fun isMigratedFromKv(): Boolean =
+        migratedFromKv || kv || originalKvUser || accountMigrated
 
     fun bannerImageUrl(): String? {
         val fromBanner: String? = when (val b = banner) {
@@ -402,6 +413,42 @@ data class VerifyStatusResponse(
 data class StatusResponse(
     val status: String = "ok",
     val message: String? = null
+)
+
+/** Пользователь в списках подписчиков и подписок (`/users/{id}/subscribers|subscriptions`). */
+@Serializable
+data class SubscriptionUserDto(
+    val id: Long = 0,
+    val login: String? = null,
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val badges: JsonElement? = null,
+    val mutual: Boolean = false
+) {
+    fun nameValue(): String =
+        displayName?.ifBlank { null } ?: login?.let { "@$it" } ?: AppLocale.get(R.string.common_user_fallback)
+
+    fun badgeUrls(): List<String> = badges.stringList().mapNotNull { MediaUrl.resolve(it) }
+}
+
+/** Ответ `POST|DELETE /api/v1/users/{id}/subscribe`. */
+@Serializable
+data class SubscribeResponse(
+    val status: String = "ok",
+    val subscribed: Boolean = false,
+    val mutual: Boolean = false,
+    val subscribers: JsonElement? = null
+) {
+    fun subscriberCount(): Int = subscribers.asIntOrNull() ?: 0
+}
+
+/** Ответ `POST /api/v1/reports` (`201 Created`). */
+@Serializable
+data class ReportCreateResponse(
+    val status: String = "ok",
+    val id: Long = 0,
+    @SerialName("report_status") val reportStatus: String? = null,
+    @SerialName("created_at") val createdAt: String? = null
 )
 
 /** Flexible parsing helpers. */

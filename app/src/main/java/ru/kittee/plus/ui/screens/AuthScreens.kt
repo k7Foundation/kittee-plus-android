@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package ru.kittee.plus.ui.screens
 
 import android.widget.Toast
@@ -38,12 +40,13 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -86,6 +89,7 @@ import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.components.InfoBanner
 import ru.kittee.plus.ui.components.KitteeTextLogo
+import ru.kittee.plus.ui.components.LanguageDialog
 import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
 
@@ -104,6 +108,7 @@ fun AuthScreen(
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
     var showInstances by rememberSaveable { mutableStateOf(false) }
+    var showLanguage by rememberSaveable { mutableStateOf(false) }
 
     val registrationEnabled = state.config?.registrationEnabled ?: true
     val instanceName = state.config?.instanceName?.ifBlank { null }
@@ -130,7 +135,7 @@ fun AuthScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
@@ -147,6 +152,24 @@ fun AuthScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = tr(R.string.auth_instance_label, instanceName),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+                Surface(
+                    onClick = { showLanguage = true },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = tr(R.string.language_chip),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -306,9 +329,8 @@ fun AuthScreen(
                             .height(56.dp)
                     ) {
                         if (state.authLoading) {
-                            CircularProgressIndicator(
+                            LoadingIndicator(
                                 modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(10.dp))
@@ -349,6 +371,9 @@ fun AuthScreen(
 
     if (showInstances) {
         InstanceManagerDialog(app = app, state = state, onDismiss = { showInstances = false })
+    }
+    if (showLanguage) {
+        LanguageDialog(onDismiss = { showLanguage = false })
     }
 }
 
@@ -435,9 +460,8 @@ fun VerifyScreen(app: AppViewModel, state: AppUiState) {
                         modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         if (state.verifyLoading) {
-                            CircularProgressIndicator(
+                            LoadingIndicator(
                                 modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(8.dp))
@@ -533,9 +557,8 @@ fun EmailPromptScreen(app: AppViewModel, state: AppUiState) {
                         modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         if (state.emailSaving) {
-                            CircularProgressIndicator(
+                            LoadingIndicator(
                                 modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(8.dp))
@@ -702,7 +725,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (adding) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        LoadingIndicator(modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                     }
                     Text(tr(R.string.instances_check_and_add))

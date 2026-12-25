@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package ru.kittee.plus.ui.screens
 
 import android.content.ClipData
@@ -43,7 +45,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -277,9 +279,8 @@ fun PrivacyScreen(api: KitteeApi, onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) {
                             if (saving) {
-                                CircularProgressIndicator(
+                                LoadingIndicator(
                                     modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -569,7 +570,7 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                     enabled = !busy
                 ) {
                     if (busy) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        LoadingIndicator(modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(tr(R.string.common_create))
@@ -830,7 +831,7 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                     enabled = !busy
                 ) {
                     if (busy) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        LoadingIndicator(modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(tr(R.string.common_create))

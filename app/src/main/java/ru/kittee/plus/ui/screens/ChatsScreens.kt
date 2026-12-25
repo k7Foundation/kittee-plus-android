@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package ru.kittee.plus.ui.screens
 
 import android.widget.Toast
@@ -33,13 +35,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedTextField
@@ -49,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -70,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.kittee.plus.R
 import ru.kittee.plus.data.ApiException
 import ru.kittee.plus.data.ChatDto
+import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.MessageDto
 import ru.kittee.plus.data.formatUtc
 import ru.kittee.plus.data.userMessage
@@ -80,6 +83,9 @@ import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
+import ru.kittee.plus.ui.components.KitteePullToRefreshBox
+import ru.kittee.plus.ui.components.ReportDialog
+import ru.kittee.plus.ui.components.ReportTarget
 import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
 
@@ -115,7 +121,7 @@ fun ChatsScreen(
             )
         }
     ) { innerPadding ->
-        PullToRefreshBox(
+        KitteePullToRefreshBox(
             isRefreshing = ui.loading && ui.chats.isNotEmpty(),
             onRefresh = { viewModel.loadChats() },
             modifier = Modifier.fillMaxSize().padding(innerPadding)
@@ -293,7 +299,7 @@ private fun NewChatDialog(
                 enabled = !busy
             ) {
                 if (busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    LoadingIndicator(modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(tr(R.string.chats_open))
@@ -308,6 +314,7 @@ private fun NewChatDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatRoomScreen(
+    api: KitteeApi,
     viewModel: ChatsViewModel,
     chat: ChatDto,
     currentUserId: Long?,
@@ -315,6 +322,7 @@ fun ChatRoomScreen(
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     var text by remember { mutableStateOf("") }
+    var reportTarget by remember { mutableStateOf<ReportTarget?>(null) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(chat.id) { viewModel.openChat(chat) }
@@ -390,7 +398,7 @@ fun ChatRoomScreen(
                             modifier = Modifier.size(52.dp)
                         ) {
                             if (ui.sending) {
-                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                LoadingIndicator(modifier = Modifier.size(22.dp))
                             } else {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.Send,
@@ -404,7 +412,7 @@ fun ChatRoomScreen(
             }
         }
     ) { padding ->
-        PullToRefreshBox(
+        KitteePullToRefreshBox(
             isRefreshing = ui.messagesLoading && ui.messages.isNotEmpty(),
             onRefresh = { viewModel.refreshMessages() },
             modifier = Modifier.fillMaxSize().padding(padding)
@@ -427,16 +435,30 @@ fun ChatRoomScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(ui.messages, key = { it.id }) { message ->
-                        MessageBubble(message = message, isMine = currentUserId != null && message.senderIdValue() == currentUserId)
+                        MessageBubble(
+                            message = message,
+                            isMine = currentUserId != null && message.senderIdValue() == currentUserId,
+                            onReport = {
+                                reportTarget = ReportTarget(
+                                    type = "message",
+                                    id = message.id,
+                                    label = AppLocale.get(R.string.report_target_message, message.id)
+                                )
+                            }
+                        )
                     }
                 }
             }
         }
     }
+
+    reportTarget?.let { target ->
+        ReportDialog(api = api, target = target, onDismiss = { reportTarget = null })
+    }
 }
 
 @Composable
-private fun MessageBubble(message: MessageDto, isMine: Boolean) {
+private fun MessageBubble(message: MessageDto, isMine: Boolean, onReport: (() -> Unit)? = null) {
     val bubbleColor = if (isMine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
     val textColor = if (isMine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Row(
@@ -487,13 +509,27 @@ private fun MessageBubble(message: MessageDto, isMine: Boolean) {
                 )
             }
             val time = formatUtc(message.createdAt)
-            if (time.isNotBlank()) {
-                Text(
-                    time,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
+            if (time.isNotBlank() || onReport != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (time.isNotBlank()) {
+                        Text(
+                            time,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (onReport != null) {
+                        IconButton(onClick = onReport, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                Icons.Rounded.Flag,
+                                contentDescription = tr(R.string.report_action_message),
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
         }
     }

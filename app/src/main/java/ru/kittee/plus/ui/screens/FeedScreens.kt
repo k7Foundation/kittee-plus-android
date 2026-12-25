@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package ru.kittee.plus.ui.screens
 
 import android.net.Uri
@@ -41,16 +43,18 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.ModalBottomSheet
@@ -62,15 +66,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,14 +110,22 @@ import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
+import ru.kittee.plus.ui.components.KitteePullToRefreshBox
 import ru.kittee.plus.ui.components.PostCard
 import ru.kittee.plus.ui.components.ProfileHeader
+import ru.kittee.plus.ui.components.ProfileStat
+import ru.kittee.plus.ui.components.ReportDialog
+import ru.kittee.plus.ui.components.ReportTarget
+import ru.kittee.plus.ui.components.SubscriptionListMode
+import ru.kittee.plus.ui.components.SubscriptionsSheet
 import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
+import kotlinx.serialization.json.JsonPrimitive
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedScreen(
+    api: KitteeApi,
     state: AppUiState,
     feedViewModel: FeedViewModel,
     onOpenPost: (PostDto) -> Unit,
@@ -122,16 +135,20 @@ fun FeedScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var pendingDelete by remember { mutableStateOf<PostDto?>(null) }
+    var reportTarget by remember { mutableStateOf<ReportTarget?>(null) }
 
     LaunchedEffect(Unit) { feedViewModel.ensureLoaded() }
+    LaunchedEffect(ui.mode) {
+        runCatching { listState.scrollToItem(0) }
+    }
     LaunchedEffect(ui.actionError) {
         ui.actionError?.let {
             Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             feedViewModel.clearActionError()
         }
     }
-    LaunchedEffect(listState, ui.posts.size) {
-        androidx.compose.runtime.snapshotFlow {
+    LaunchedEffect(listState, ui.posts.size, ui.mode) {
+        snapshotFlow {
             listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
         }
             .distinctUntilChanged()
@@ -173,10 +190,10 @@ fun FeedScreen(
                 }
             }
 
-            PullToRefreshBox(
+            KitteePullToRefreshBox(
                 isRefreshing = ui.loading && ui.posts.isNotEmpty(),
                 onRefresh = { feedViewModel.refresh() },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
             when {
                 ui.loading && ui.posts.isEmpty() -> KitteeLoading(tr(R.string.feed_loading))
@@ -207,6 +224,17 @@ fun FeedScreen(
                     contentPadding = PaddingValues(top = 2.dp, bottom = 110.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    val refreshError = ui.error
+                    if (!refreshError.isNullOrBlank()) {
+                        item(key = "feed-error") {
+                            InfoBanner(
+                                text = refreshError,
+                                isError = true,
+                                onClick = { feedViewModel.refresh() },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     items(ui.posts, key = { it.id }) { post ->
                         PostCard(
                             post = post,
@@ -216,7 +244,14 @@ fun FeedScreen(
                             onDelete = if (state.me?.id != null && post.authorIdValue() == state.me?.id) {
                                 { pendingDelete = post }
                             } else null,
-                            onAuthorClick = { onOpenProfile(post.authorLoginValue()) }
+                            onAuthorClick = { onOpenProfile(post.authorLoginValue()) },
+                            onReport = {
+                                reportTarget = ReportTarget(
+                                    type = "post",
+                                    id = post.id,
+                                    label = AppLocale.get(R.string.report_target_post, post.id)
+                                )
+                            }
                         )
                     }
                     item {
@@ -225,7 +260,7 @@ fun FeedScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             when {
-                                ui.loadingMore -> CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                ui.loadingMore -> LoadingIndicator(modifier = Modifier.size(28.dp))
                                 !ui.endReached -> OutlinedButton(
                                     onClick = { feedViewModel.loadMore() },
                                     shape = CircleShape
@@ -253,6 +288,14 @@ fun FeedScreen(
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text(tr(R.string.common_cancel)) }
             }
+        )
+    }
+
+    reportTarget?.let { target ->
+        ReportDialog(
+            api = api,
+            target = target,
+            onDismiss = { reportTarget = null }
         )
     }
 }
@@ -376,9 +419,8 @@ fun ComposePostSheet(
                 modifier = Modifier.fillMaxWidth().height(54.dp)
             ) {
                 if (posting) {
-                    CircularProgressIndicator(
+                    LoadingIndicator(
                         modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
@@ -407,6 +449,7 @@ fun CommentsScreen(
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var reportTarget by remember { mutableStateOf<ReportTarget?>(null) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -486,7 +529,7 @@ fun CommentsScreen(
                                 .let { it }
                         ) {
                             if (sending) {
-                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                LoadingIndicator(modifier = Modifier.size(22.dp))
                             } else {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.Send,
@@ -523,7 +566,7 @@ fun CommentsScreen(
                     }
                 }
             }
-            PullToRefreshBox(
+            KitteePullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = { scope.launch { reload() } },
                 modifier = Modifier.fillMaxSize()
@@ -554,6 +597,13 @@ fun CommentsScreen(
                                         actionError = e.userMessage()
                                     }
                                 }
+                            },
+                            onReport = {
+                                reportTarget = ReportTarget(
+                                    type = "comment",
+                                    id = comment.id,
+                                    label = AppLocale.get(R.string.report_target_comment, comment.id)
+                                )
                             }
                         )
                     }
@@ -562,13 +612,18 @@ fun CommentsScreen(
             }
         }
     }
+
+    reportTarget?.let { target ->
+        ReportDialog(api = api, target = target, onDismiss = { reportTarget = null })
+    }
 }
 
 @Composable
 private fun CommentRow(
     comment: CommentDto,
     canDelete: Boolean,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onReport: (() -> Unit)? = null
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         InitialAvatar(
@@ -616,6 +671,16 @@ private fun CommentRow(
                             )
                         }
                     }
+                    if (onReport != null) {
+                        IconButton(onClick = onReport, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                Icons.Rounded.Flag,
+                                contentDescription = tr(R.string.report_action_comment),
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(comment.body, style = MaterialTheme.typography.bodyMedium)
@@ -631,15 +696,20 @@ fun PublicProfileScreen(
     username: String,
     currentUserId: Long?,
     onBack: () -> Unit,
-    onOpenPost: (PostDto) -> Unit
+    onOpenPost: (PostDto) -> Unit,
+    onOpenUser: (String) -> Unit
 ) {
     var user by remember { mutableStateOf<UserDto?>(null) }
     var posts by remember { mutableStateOf<List<PostDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var subscribing by remember { mutableStateOf(false) }
+    var reportTarget by remember { mutableStateOf<ReportTarget?>(null) }
+    var sheetMode by remember { mutableStateOf<SubscriptionListMode?>(null) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var reloadKey by remember { mutableStateOf(0) }
+    var reloadKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(username, reloadKey) {
         if (user == null) loading = true else refreshing = true
@@ -661,16 +731,37 @@ fun PublicProfileScreen(
         }
     }
 
+    val loaded = user
+    val isSelf = currentUserId != null && loaded?.id == currentUserId
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(user?.displayName?.ifBlank { null } ?: "@$username", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(
+                        loaded?.displayName?.ifBlank { null } ?: "@$username",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                     }
                 },
                 actions = {
+                    if (!isSelf && loaded?.id != null) {
+                        IconButton(onClick = {
+                            val target = loaded
+                            reportTarget = ReportTarget(
+                                type = "user",
+                                id = target.id,
+                                label = AppLocale.get(R.string.report_target_user, target.login ?: username)
+                            )
+                        }) {
+                            Icon(Icons.Rounded.Flag, contentDescription = tr(R.string.report_action_user))
+                        }
+                    }
                     IconButton(onClick = { reloadKey++ }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.common_refresh_profile))
                     }
@@ -678,128 +769,226 @@ fun PublicProfileScreen(
             )
         }
     ) { padding ->
-        PullToRefreshBox(
+        KitteePullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = { reloadKey++ },
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
-        when {
-            loading -> KitteeLoading(tr(R.string.profile_loading))
-            error != null -> KitteeError(error ?: tr(R.string.common_error), onRetry = { reloadKey++ })
-            user != null -> {
-                val u = user!!
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    item {
-                        val displayName = u.displayName?.ifBlank { null } ?: u.displayUsername?.ifBlank { null } ?: u.login ?: username
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            ProfileHeader(
-                                name = displayName,
-                                avatarUrl = u.avatarUrl,
-                                bannerUrl = u.bannerImageUrl()
-                            )
+            when {
+                loading -> KitteeLoading(tr(R.string.profile_loading))
+                error != null -> KitteeError(error ?: tr(R.string.common_error), onRetry = { reloadKey++ })
+                loaded != null -> {
+                    val u = loaded
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        item {
+                            val displayName = u.displayName?.ifBlank { null }
+                                ?: u.displayUsername?.ifBlank { null }
+                                ?: u.login
+                                ?: username
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
-                                    .padding(bottom = 12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        displayName,
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    val badges = u.badgeUrls()
-                                    if (badges.isNotEmpty()) {
-                                        Spacer(Modifier.width(8.dp))
-                                        KitteeBadges(badgeUrls = badges, size = 26.dp)
-                                    }
-                                }
-                                Text(
-                                    "@${u.login ?: username}",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                ProfileHeader(
+                                    name = displayName,
+                                    avatarUrl = u.avatarUrl,
+                                    bannerUrl = u.bannerImageUrl()
                                 )
-                                val registered = formatUtc(u.createdAt)
-                                if (registered.isNotBlank()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp)
+                                        .padding(bottom = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            displayName,
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        val badges = u.badgeUrls()
+                                        if (badges.isNotEmpty()) {
+                                            Spacer(Modifier.width(8.dp))
+                                            KitteeBadges(badgeUrls = badges, size = 26.dp)
+                                        }
+                                    }
                                     Text(
-                                        tr(R.string.profile_on_kittee_since, registered),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        "@${u.login ?: username}",
+                                        style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                }
-                                if (u.migratedFromKv) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        tr(R.string.profile_migrated),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                                Spacer(Modifier.height(16.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly
-                                ) {
-                                    ProfileStat(tr(R.string.profile_posts), u.posts.asIntOrNull() ?: posts.size)
-                                    ProfileStat(tr(R.string.profile_followers), u.followers.asIntOrNull() ?: 0)
-                                    ProfileStat(tr(R.string.profile_following), u.following.asIntOrNull() ?: 0)
+                                    val registered = formatUtc(u.createdAt)
+                                    if (registered.isNotBlank()) {
+                                        Text(
+                                            tr(R.string.profile_on_kittee_since, registered),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (u.migratedFromKv) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            tr(R.string.profile_migrated),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                    Spacer(Modifier.height(16.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly
+                                    ) {
+                                        ProfileStat(
+                                            label = tr(R.string.profile_posts),
+                                            value = u.postCount().let { if (it == 0 && posts.isNotEmpty()) posts.size else it },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ProfileStat(
+                                            label = tr(R.string.profile_followers),
+                                            value = u.subscriberCount(),
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { sheetMode = SubscriptionListMode.SUBSCRIBERS }
+                                        )
+                                        ProfileStat(
+                                            label = tr(R.string.profile_following),
+                                            value = u.subscriptionCount(),
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { sheetMode = SubscriptionListMode.SUBSCRIPTIONS }
+                                        )
+                                    }
+                                    if (!isSelf && u.id != null) {
+                                        Spacer(Modifier.height(10.dp))
+                                        FilledTonalButton(
+                                            onClick = {
+                                                if (subscribing) return@FilledTonalButton
+                                                subscribing = true
+                                                scope.launch {
+                                                    try {
+                                                        val ref = u.login ?: username
+                                                        val response = if (u.isSubscribed) {
+                                                            api.unsubscribe(ref)
+                                                        } else {
+                                                            api.subscribe(ref)
+                                                        }
+                                                        val count = response.subscriberCount()
+                                                        user = u.copy(
+                                                            subscribers = JsonPrimitive(count),
+                                                            followers = JsonPrimitive(count),
+                                                            isSubscribed = response.subscribed,
+                                                            isMutual = response.mutual
+                                                        )
+                                                        Toast.makeText(
+                                                            context,
+                                                            AppLocale.get(
+                                                                when {
+                                                                    response.subscribed && response.mutual -> R.string.profile_mutual_toast
+                                                                    response.subscribed -> R.string.profile_subscribed_toast
+                                                                    else -> R.string.profile_unsubscribed_toast
+                                                                }
+                                                            ),
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    } catch (e: Exception) {
+                                                        Toast.makeText(
+                                                            context,
+                                                            e.userMessage(),
+                                                            Toast.LENGTH_LONG
+                                                        ).show()
+                                                    } finally {
+                                                        subscribing = false
+                                                    }
+                                                }
+                                            },
+                                            enabled = !subscribing,
+                                            shape = CircleShape
+                                        ) {
+                                            if (subscribing) {
+                                                LoadingIndicator(modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(8.dp))
+                                            }
+                                            Text(
+                                                tr(
+                                                    if (u.isSubscribed) R.string.profile_unsubscribe
+                                                    else R.string.profile_subscribe
+                                                )
+                                            )
+                                        }
+                                        if (u.isMutual) {
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(
+                                                tr(R.string.profile_mutual),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
-                    if (posts.isEmpty()) {
-                        item {
-                            KitteeEmpty(
-                                title = tr(R.string.profile_no_posts_title),
-                                subtitle = tr(R.string.profile_no_posts_subtitle, u.login ?: username)
-                            )
-                        }
-                    } else {
-                        itemsIndexedKeyed(posts) { post ->
-                            PostCardWithLocalLike(
-                                api = api,
-                                post = post,
-                                currentUserId = currentUserId,
-                                onOpenPost = onOpenPost
-                            )
+                        if (posts.isEmpty()) {
+                            item {
+                                KitteeEmpty(
+                                    title = tr(R.string.profile_no_posts_title),
+                                    subtitle = tr(R.string.profile_no_posts_subtitle, u.login ?: username)
+                                )
+                            }
+                        } else {
+                            items(posts, key = { it.id }) { post ->
+                                PostCardWithLocalLike(
+                                    api = api,
+                                    post = post,
+                                    currentUserId = currentUserId,
+                                    onOpenPost = onOpenPost,
+                                    onReport = {
+                                        reportTarget = ReportTarget(
+                                            type = "post",
+                                            id = post.id,
+                                            label = AppLocale.get(R.string.report_target_post, post.id)
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-        }
     }
-}
 
-@Composable
-private fun ProfileStat(label: String, value: Int) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            value.toString(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Black
+    reportTarget?.let { target ->
+        ReportDialog(api = api, target = target, onDismiss = { reportTarget = null })
+    }
+
+    sheetMode?.let { mode ->
+        SubscriptionsSheet(
+            api = api,
+            userRef = loaded?.login ?: username,
+            mode = mode,
+            onDismiss = { sheetMode = null },
+            onOpenUser = { login ->
+                sheetMode = null
+                onOpenUser(login)
+            }
         )
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun PostCardWithLocalLike(
+fun PostCardWithLocalLike(
     api: KitteeApi,
     post: PostDto,
     currentUserId: Long?,
-    onOpenPost: (PostDto) -> Unit
+    onOpenPost: (PostDto) -> Unit,
+    onReport: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
 ) {
     var current by remember(post.id) { mutableStateOf(post) }
     val scope = rememberCoroutineScope()
@@ -821,14 +1010,8 @@ private fun PostCardWithLocalLike(
                 }.onFailure { current = previous }
             }
         },
-        onComments = { onOpenPost(current) }
+        onComments = { onOpenPost(current) },
+        onDelete = onDelete,
+        onReport = onReport
     )
-}
-
-/** Вспомогательная обёртка для LazyColumn: элементы с ключом id. */
-private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedKeyed(
-    posts: List<PostDto>,
-    content: @Composable (PostDto) -> Unit
-) {
-    items(posts, key = { it.id }) { post -> content(post) }
 }

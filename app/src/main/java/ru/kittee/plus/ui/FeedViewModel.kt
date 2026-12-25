@@ -9,6 +9,8 @@ package ru.kittee.plus.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +22,8 @@ import ru.kittee.plus.data.KitteeRepository
 import ru.kittee.plus.data.PostDto
 import ru.kittee.plus.data.userMessage
 
+private const val FEED_PAGE_SIZE = 20
+
 data class FeedUiState(
     val mode: FeedMode = FeedMode.FOR_YOU,
     val posts: List<PostDto> = emptyList(),
@@ -28,7 +32,8 @@ data class FeedUiState(
     val error: String? = null,
     val actionError: String? = null,
     val endReached: Boolean = false,
-    val loadedOnce: Boolean = false
+    val loadedOnce: Boolean = false,
+    val nextOffset: Int = 0
 )
 
 class FeedViewModel(repo: KitteeRepository) : ViewModel() {
@@ -36,69 +41,100 @@ class FeedViewModel(repo: KitteeRepository) : ViewModel() {
     private val _state = MutableStateFlow(FeedUiState())
     val state: StateFlow<FeedUiState> = _state.asStateFlow()
 
+    private var loadJob: Job? = null
+    private var generation = 0
+
     fun ensureLoaded() {
         if (!_state.value.loadedOnce && !_state.value.loading) {
-            load(_state.value.mode, reset = true)
+            load(_state.value.mode, reset = true, keepPosts = false)
         }
     }
 
     fun setMode(mode: FeedMode) {
         if (mode == _state.value.mode && _state.value.loadedOnce) return
-        _state.update { it.copy(mode = mode) }
-        load(mode, reset = true)
+        // Смена режима не должна показывать посты прошлой ленты под новым чипом.
+        _state.update { FeedUiState(mode = mode) }
+        load(mode, reset = true, keepPosts = false)
     }
 
     fun refresh() {
-        load(_state.value.mode, reset = true)
+        val mode = _state.value.mode
+        load(mode, reset = true, keepPosts = _state.value.posts.isNotEmpty())
     }
 
     fun loadMore() {
         val s = _state.value
         if (s.loading || s.loadingMore || s.endReached || s.posts.isEmpty()) return
-        load(s.mode, reset = false)
+        load(s.mode, reset = false, keepPosts = true)
     }
 
-    private fun load(mode: FeedMode, reset: Boolean) {
-        viewModelScope.launch {
-            if (reset) {
-                _state.update { it.copy(loading = true, error = null, endReached = false) }
-            } else {
-                _state.update { it.copy(loadingMore = true, actionError = null) }
+    private fun load(mode: FeedMode, reset: Boolean, keepPosts: Boolean) {
+        loadJob?.cancel()
+        val requestGeneration = ++generation
+        val previousOffset = if (reset) 0 else _state.value.nextOffset
+        if (reset) {
+            _state.update { current ->
+                current.copy(
+                    mode = mode,
+                    loading = true,
+                    loadingMore = false,
+                    error = null,
+                    posts = if (keepPosts) current.posts else emptyList(),
+                    endReached = if (keepPosts) current.endReached else false,
+                    loadedOnce = if (keepPosts) current.loadedOnce else false,
+                    nextOffset = if (keepPosts) current.nextOffset else 0
+                )
             }
+        } else {
+            _state.update { it.copy(loadingMore = true, actionError = null) }
+        }
+        loadJob = viewModelScope.launch {
             try {
-                val offset = if (reset) 0 else _state.value.posts.size
-                val fresh = api.feed(mode, limit = 20, offset = offset)
-                if (mode != _state.value.mode) return@launch
+                val fresh = api.feed(mode, limit = FEED_PAGE_SIZE, offset = previousOffset)
+                if (mode != _state.value.mode || requestGeneration != generation) return@launch
                 _state.update { current ->
                     if (reset) {
                         current.copy(
-                            posts = fresh,
+                            posts = fresh.distinctBy { it.id },
                             loading = false,
                             loadingMore = false,
                             error = null,
-                            endReached = fresh.size < 20,
-                            loadedOnce = true
+                            endReached = fresh.size < FEED_PAGE_SIZE,
+                            loadedOnce = true,
+                            nextOffset = fresh.size
                         )
                     } else {
-                        val merged = (current.posts + fresh).distinctBy { it.id }
                         current.copy(
-                            posts = merged,
+                            posts = (current.posts + fresh).distinctBy { it.id },
+                            loading = false,
                             loadingMore = false,
                             error = null,
-                            endReached = fresh.size < 20,
-                            loadedOnce = true
+                            // Смещение считаем по сырому ответу сервера, а не по размеру
+                            // списка после дедупликации, иначе страницы могут пропускаться.
+                            endReached = fresh.size < FEED_PAGE_SIZE,
+                            loadedOnce = true,
+                            nextOffset = previousOffset + fresh.size
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.update {
-                    it.copy(
-                        loading = false,
-                        loadingMore = false,
-                        error = if (reset) e.userMessage() else it.error,
-                        actionError = if (reset) null else e.userMessage(),
-                        loadedOnce = true
-                    )
+                if (mode != _state.value.mode || requestGeneration != generation) return@launch
+                _state.update { current ->
+                    if (reset) {
+                        current.copy(
+                            loading = false,
+                            loadingMore = false,
+                            error = e.userMessage(),
+                            loadedOnce = true
+                        )
+                    } else {
+                        current.copy(
+                            loadingMore = false,
+                            actionError = e.userMessage()
+                        )
+                    }
                 }
             }
         }

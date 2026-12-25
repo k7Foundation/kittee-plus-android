@@ -6,6 +6,7 @@
 
 package ru.kittee.plus
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -45,12 +46,17 @@ import ru.kittee.plus.ui.screens.LegalDocumentScreen
 import ru.kittee.plus.ui.screens.MainScreen
 import ru.kittee.plus.ui.screens.ScopedViewModelStore
 import ru.kittee.plus.ui.screens.VerifyScreen
+import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
 import ru.kittee.plus.ui.theme.KitteePlusTheme
 
 class MainActivity : ComponentActivity() {
     private val appViewModel: AppViewModel by viewModels {
         AppViewModelFactory((application as KitteeApp).container)
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrapContext(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

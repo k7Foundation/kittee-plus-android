@@ -27,8 +27,8 @@
     <string name="profile_on_kittee_since">On Kittee since %1$s</string>
     <string name="profile_migrated">Account was migrated from Kittee Videos</string>
     <string name="profile_posts">Posts</string>
-    <string name="profile_followers">Followers</string>
-    <string name="profile_following">Following</string>
+    <string name="profile_followers">Subscribers</string>
+    <string name="profile_following">Subscriptions</string>
     <string name="profile_no_posts_title">No posts yet</string>
     <string name="profile_no_posts_subtitle">Posts by @%1$s will appear here</string>
     <string name="profile_loading">Loading profile…</string>

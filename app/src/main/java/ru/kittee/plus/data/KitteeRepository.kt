@@ -76,6 +76,10 @@ fun Throwable.userMessage(): String = when (this) {
         "invalid_muted_until" -> AppLocale.get(R.string.err_invalid_muted_until)
         "invalid_muted_reason" -> AppLocale.get(R.string.err_invalid_muted_reason)
         "invalid_reason" -> AppLocale.get(R.string.err_invalid_reason)
+        "invalid_target" -> AppLocale.get(R.string.err_invalid_target)
+        "invalid_details" -> AppLocale.get(R.string.err_invalid_details)
+        "bad_request" -> AppLocale.get(R.string.err_bad_request)
+        "invalid_username" -> AppLocale.get(R.string.err_invalid_username)
         "account_muted" -> mutedUserMessage()
         "invalid_instance" -> serverMessage
         else -> serverMessage.ifBlank { AppLocale.get(R.string.err_server, status) }
@@ -454,6 +458,10 @@ class KitteeApi(private val repo: KitteeRepository) {
             badges = profile.badges ?: me.badges,
             followers = profile.followers ?: me.followers,
             following = profile.following ?: me.following,
+            subscribers = profile.subscribers ?: me.subscribers,
+            subscriptions = profile.subscriptions ?: me.subscriptions,
+            isSubscribed = me.isSubscribed || profile.isSubscribed,
+            isMutual = me.isMutual || profile.isMutual,
             posts = profile.posts ?: me.posts,
             kv = me.kv || profile.kv,
             originalKvUser = me.originalKvUser || profile.originalKvUser,
@@ -468,6 +476,34 @@ class KitteeApi(private val repo: KitteeRepository) {
         val obj = root as? JsonObject
         val inner = (obj?.get("user") ?: obj?.get("profile") ?: obj?.get("data")) as? JsonObject
         return decode(inner ?: root)
+    }
+
+    /** Последние публикации пользователя (`GET /api/v1/users/{id}/posts`). */
+    suspend fun userPosts(id: Long): List<PostDto> {
+        val root = repo.request("GET", "/users/$id/posts")
+        return repo.parseList(root, "posts", "items").mapNotNull { el ->
+            runCatching { decode<PostDto>(el) }.getOrNull()
+        }
+    }
+
+    /**
+     * Свой профиль для вкладки «Профиль»: публичный эндпоинт отдаёт посты с картинками и
+     * счётчики, но закрытый профиль доступен только через `/users/{id}/profile` + `/users/{id}/posts`.
+     */
+    suspend fun ownProfile(id: Long, login: String?): UserDto {
+        val public = if (!login.isNullOrBlank()) {
+            try {
+                publicProfile(login)
+            } catch (e: ApiException) {
+                if (e.code == "profile_private") null else throw e
+            }
+        } else {
+            null
+        }
+        if (public != null) return public
+        val profile = userProfile(id)
+        val posts = userPosts(id)
+        return profile.copy(postsList = posts)
     }
 
     suspend fun updateMe(displayName: String): JsonElement =
@@ -564,10 +600,60 @@ class KitteeApi(private val repo: KitteeRepository) {
     suspend fun unfollow(userId: Long): JsonElement = repo.request("DELETE", "/users/$userId/follow")
 
     suspend fun publicProfile(username: String): UserDto {
-        val root = repo.request("GET", "/public/users/${URLEncoder.encode(username, "UTF-8")}", auth = false)
+        val clean = username.trim().trimStart('@')
+        val root = repo.request("GET", "/public/users/${URLEncoder.encode(clean, "UTF-8")}")
         val obj = root as? JsonObject
         val inner = (obj?.get("user") ?: obj?.get("profile") ?: obj?.get("data")) as? JsonObject
         return decode(inner ?: root)
+    }
+
+    // --- Подписки (взаимная подписка автоматически создаёт дружбу на сервере) ---
+
+    private fun userRefPath(ref: String): String =
+        URLEncoder.encode(ref.trim().trimStart('@'), "UTF-8")
+
+    suspend fun subscribe(userRef: String): SubscribeResponse =
+        decode(repo.request("POST", "/users/${userRefPath(userRef)}/subscribe"))
+
+    suspend fun unsubscribe(userRef: String): SubscribeResponse =
+        decode(repo.request("DELETE", "/users/${userRefPath(userRef)}/subscribe"))
+
+    suspend fun subscribers(userRef: String): List<SubscriptionUserDto> {
+        val root = repo.request("GET", "/users/${userRefPath(userRef)}/subscribers")
+        return repo.parseList(root, "subscribers", "items").mapNotNull { el ->
+            runCatching { decode<SubscriptionUserDto>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun subscriptions(userRef: String): List<SubscriptionUserDto> {
+        val root = repo.request("GET", "/users/${userRefPath(userRef)}/subscriptions")
+        return repo.parseList(root, "subscriptions", "items").mapNotNull { el ->
+            runCatching { decode<SubscriptionUserDto>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun mySubscriptions(): List<SubscriptionUserDto> {
+        val root = repo.request("GET", "/subscriptions")
+        return repo.parseList(root, "subscriptions", "items").mapNotNull { el ->
+            runCatching { decode<SubscriptionUserDto>(el) }.getOrNull()
+        }
+    }
+
+    // --- Жалобы/репорты: доступны обычным пользователям и ботам ---
+
+    suspend fun submitReport(
+        targetType: String,
+        targetId: Long,
+        reason: String,
+        details: String = ""
+    ): ReportCreateResponse {
+        val payload = buildJsonObject {
+            put("target_type", targetType)
+            put("target_id", targetId)
+            put("reason", reason.trim())
+            if (details.isNotBlank()) put("details", details.trim())
+        }
+        return decode(repo.request("POST", "/reports", payload))
     }
 
     suspend fun chats(): List<ChatDto> {

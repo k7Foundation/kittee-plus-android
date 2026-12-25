@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package ru.kittee.plus.ui.screens
 
 import android.net.Uri
@@ -61,7 +63,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -472,7 +474,7 @@ private fun AdminUsersTab(api: KitteeApi, reloadKey: Int, currentUserId: Long?) 
                             contentAlignment = Alignment.Center
                         ) {
                             if (loadingMore) {
-                                CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 2.dp)
+                                LoadingIndicator(modifier = Modifier.size(26.dp))
                             } else {
                                 OutlinedButton(
                                     onClick = { scope.launch { load(reset = false) } },
@@ -827,9 +829,8 @@ private fun AdminUserSheet(
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 if (saving) {
-                    CircularProgressIndicator(
+                    LoadingIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(8.dp))
@@ -1075,7 +1076,7 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
                             contentAlignment = Alignment.Center
                         ) {
                             if (loadingMore) {
-                                CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 2.dp)
+                                LoadingIndicator(modifier = Modifier.size(26.dp))
                             } else {
                                 OutlinedButton(
                                     onClick = { scope.launch { load(reset = false) } },
@@ -1438,9 +1439,8 @@ private fun AdminPostComposerSheet(
                 modifier = Modifier.fillMaxWidth().height(54.dp)
             ) {
                 if (posting) {
-                    CircularProgressIndicator(
+                    LoadingIndicator(
                         modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
@@ -1566,7 +1566,7 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
                             contentAlignment = Alignment.Center
                         ) {
                             if (loadingMore) {
-                                CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 2.dp)
+                                LoadingIndicator(modifier = Modifier.size(26.dp))
                             } else {
                                 OutlinedButton(
                                     onClick = { scope.launch { load(reset = false) } },
@@ -1783,7 +1783,7 @@ private fun AdminReportStatusDialog(
                 enabled = !busy && selected != report.status
             ) {
                 if (busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    LoadingIndicator(modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(tr(R.string.common_save))

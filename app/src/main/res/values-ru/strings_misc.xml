@@ -19,6 +19,32 @@
     <string name="common_unlike">Убрать лайк</string>
     <string name="common_like">Нравится</string>
     <string name="common_comments">Комментарии</string>
+    <string name="common_image_preview">Просмотр изображения</string>
+    <string name="common_image_preview_close">Закрыть просмотр изображения</string>
+
+    <string name="report_title">Жалоба</string>
+    <string name="report_intro">Расскажите модераторам, что не так с этим материалом.</string>
+    <string name="report_target_label">Жалоба на: %1$s</string>
+    <string name="report_target_post">Публикация #%1$d</string>
+    <string name="report_target_comment">Комментарий #%1$d</string>
+    <string name="report_target_user">Пользователь @%1$s</string>
+    <string name="report_target_message">Сообщение #%1$d</string>
+    <string name="report_reason_label">Причина (обязательно)</string>
+    <string name="report_reason_hint">Например: спам, оскорбления, запрещённый контент</string>
+    <string name="report_details_label">Подробности (необязательно)</string>
+    <string name="report_details_hint">Добавьте пояснение для модераторов</string>
+    <string name="report_confirm_title">Отправить жалобу?</string>
+    <string name="report_confirm_body">Объект: %1$s\nПричина: %2$s</string>
+    <string name="report_confirm_send">Отправить жалобу</string>
+    <string name="report_back">Вернуться к редактированию</string>
+    <string name="report_sent">Жалоба отправлена модераторам</string>
+    <string name="report_reason_required">Укажите причину</string>
+    <string name="report_reason_too_long">Причина — не длиннее 200 символов</string>
+    <string name="report_details_too_long">Подробности — не длиннее 2000 символов</string>
+    <string name="report_action_post">Пожаловаться на публикацию</string>
+    <string name="report_action_comment">Пожаловаться на комментарий</string>
+    <string name="report_action_user">Пожаловаться на пользователя</string>
+    <string name="report_action_message">Пожаловаться на сообщение</string>
 
     <string name="crash_unknown_error">Неизвестная ошибка</string>
     <string name="crash_report_title">Kittee Plus — отчёт о сбое</string>

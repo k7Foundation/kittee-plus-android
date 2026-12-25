@@ -41,5 +41,9 @@
     <string name="err_cannot_delete_self">Нельзя удалить собственный аккаунт</string>
     <string name="err_invalid_muted_until">Срок мута должен быть в будущем</string>
     <string name="err_invalid_muted_reason">Причина мута — не длиннее 500 символов</string>
-    <string name="err_invalid_reason">Причина — не длиннее 500 символов</string>
+    <string name="err_invalid_reason">Причина не указана или слишком длинная</string>
+    <string name="err_invalid_target">Некорректный объект жалобы</string>
+    <string name="err_invalid_details">Подробности жалобы — не длиннее 2000 символов</string>
+    <string name="err_bad_request">Некорректный запрос</string>
+    <string name="err_invalid_username">Некорректный username</string>
 </resources>

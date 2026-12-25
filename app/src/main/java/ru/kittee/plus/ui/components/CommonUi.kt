@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package ru.kittee.plus.ui.components
 
 import androidx.compose.animation.animateColorAsState
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -38,7 +41,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -49,6 +51,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +65,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -153,6 +159,8 @@ fun ProfileHeader(
     bannerBusy: Boolean = false
 ) {
     val resolvedBanner = MediaUrl.resolve(bannerUrl)
+    val resolvedAvatar = MediaUrl.resolve(avatarUrl)
+    var previewUrl by remember { mutableStateOf<String?>(null) }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -169,7 +177,9 @@ fun ProfileHeader(
                     model = resolvedBanner,
                     contentDescription = tr(R.string.common_banner),
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { previewUrl = resolvedBanner }
                 )
             } else {
                 Box(
@@ -190,7 +200,7 @@ fun ProfileHeader(
                         .padding(10.dp)
                 ) {
                     if (bannerBusy) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        LoadingIndicator(modifier = Modifier.size(18.dp))
                     } else {
                         Icon(Icons.Rounded.PhotoCamera, contentDescription = tr(R.string.common_change_banner))
                     }
@@ -209,7 +219,21 @@ fun ProfileHeader(
                 color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
                 Box(modifier = Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
-                    InitialAvatar(name = name, avatarUrl = avatarUrl, size = 100.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(100.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (resolvedAvatar != null) {
+                                    Modifier.clickable { previewUrl = resolvedAvatar }
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        InitialAvatar(name = name, avatarUrl = avatarUrl, size = 100.dp)
+                    }
                 }
             }
             if (onEditAvatar != null) {
@@ -225,9 +249,8 @@ fun ProfileHeader(
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (avatarBusy) {
-                            CircularProgressIndicator(
+                            LoadingIndicator(
                                 modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                         } else {
@@ -241,6 +264,13 @@ fun ProfileHeader(
                 }
             }
         }
+    }
+    previewUrl?.let { url ->
+        ImagePreviewDialog(
+            imageUrl = url,
+            onDismiss = { previewUrl = null },
+            contentDescription = name
+        )
     }
 }
 
@@ -402,8 +432,10 @@ fun PostCard(
     onComments: () -> Unit,
     onDelete: (() -> Unit)? = null,
     onAuthorClick: (() -> Unit)? = null,
+    onReport: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var previewUrl by remember(post.id) { mutableStateOf<String?>(null) }
     val liked = post.likedValue()
     val likeTint by animateColorAsState(
         targetValue = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
@@ -503,6 +535,7 @@ fun PostCard(
                             .fillMaxWidth()
                             .heightIn(min = 200.dp, max = 380.dp)
                             .clip(MaterialTheme.shapes.large)
+                            .clickable { previewUrl = images.first() }
                     )
                 } else {
                     androidx.compose.foundation.lazy.LazyRow(
@@ -516,6 +549,7 @@ fun PostCard(
                                 modifier = Modifier
                                     .size(200.dp)
                                     .clip(MaterialTheme.shapes.large)
+                                    .clickable { previewUrl = images[index] }
                             )
                         }
                     }
@@ -551,8 +585,53 @@ fun PostCard(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (onReport != null) {
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onReport) {
+                        Icon(
+                            Icons.Rounded.Flag,
+                            contentDescription = tr(R.string.report_action_post),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
+    }
+    previewUrl?.let { url ->
+        ImagePreviewDialog(
+            imageUrl = url,
+            onDismiss = { previewUrl = null },
+            contentDescription = tr(R.string.common_post_image)
+        )
+    }
+}
+
+/** Счётчик в шапке профиля (публикации, подписчики, подписки). */
+@Composable
+fun ProfileStat(
+    label: String,
+    value: Int,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    Column(
+        modifier = modifier.then(
+            if (onClick != null) Modifier.clip(CircleShape).clickable(onClick = onClick) else Modifier
+        ).padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            value.toString(),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Black
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

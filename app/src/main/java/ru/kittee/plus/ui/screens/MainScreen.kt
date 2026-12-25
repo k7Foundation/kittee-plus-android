@@ -7,7 +7,7 @@
 package ru.kittee.plus.ui.screens
 
 import android.net.Uri
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -29,13 +29,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +50,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.CancellationException
 import ru.kittee.plus.AppContainer
 import ru.kittee.plus.R
 import ru.kittee.plus.data.ChatDto
@@ -156,6 +160,7 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
             val chat = selectedChat?.takeIf { it.id == chatId }
             if (chat != null) {
                 ChatRoomScreen(
+                    api = container.api,
                     viewModel = chatsViewModel,
                     chat = chat,
                     currentUserId = state.me?.id,
@@ -178,6 +183,11 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
                 onOpenPost = { post ->
                     selectedPost = post
                     navController.navigate("comments/${post.id}")
+                },
+                onOpenUser = { login ->
+                    if (!login.isNullOrBlank() && login != state.me?.login) {
+                        navController.navigate("public/${Uri.encode(login)}")
+                    }
                 }
             )
         }
@@ -266,12 +276,23 @@ private fun MainTabs(
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showComposer by rememberSaveable { mutableStateOf(false) }
+    var backProgress by remember { mutableFloatStateOf(0f) }
     val notifications by notificationsViewModel.state.collectAsStateWithLifecycle()
 
-    // Системный жест/кнопка «Назад»: с любой вкладки возвращаемся на «Ленту»,
-    // и только со стартовой вкладки выходим из приложения.
-    BackHandler(enabled = selectedTab != 0) {
-        selectedTab = 0
+    // Системный predictive back: с любой вкладки возвращаемся на «Ленту»,
+    // и только со стартовой вкладки выходим из приложения. Во время жеста
+    // контент плавно масштабируется/смещается по мере progress.
+    PredictiveBackHandler(enabled = selectedTab != 0) { progress ->
+        try {
+            progress.collect { event ->
+                backProgress = event.progress.coerceIn(0f, 1f)
+            }
+            selectedTab = 0
+        } catch (e: CancellationException) {
+            throw e
+        } finally {
+            backProgress = 0f
+        }
     }
 
     val tabs = listOf(
@@ -282,6 +303,13 @@ private fun MainTabs(
     )
 
     Scaffold(
+        modifier = Modifier.graphicsLayer {
+            val p = backProgress.coerceIn(0f, 1f)
+            scaleX = 1f - 0.05f * p
+            scaleY = 1f - 0.05f * p
+            alpha = 1f - 0.18f * p
+            translationX = 16.dp.toPx() * p
+        },
         bottomBar = {
             ShortNavigationBar {
                 tabs.forEachIndexed { index, tab ->
@@ -323,6 +351,7 @@ private fun MainTabs(
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when (selectedTab) {
                 0 -> FeedScreen(
+                    api = container.api,
                     state = state,
                     feedViewModel = feedViewModel,
                     onOpenPost = onOpenPost,
@@ -350,6 +379,12 @@ private fun MainTabs(
                     onOpenLegal = onOpenLegal,
                     onOpenLab = onOpenLab,
                     onOpenAdmin = onOpenAdmin,
+                    onOpenPost = onOpenPost,
+                    onOpenUser = { login ->
+                        if (!login.isNullOrBlank() && login != state.me?.login) {
+                            onOpenPublicProfile(login)
+                        }
+                    },
                     onLoggedOut = {}
                 )
             }
