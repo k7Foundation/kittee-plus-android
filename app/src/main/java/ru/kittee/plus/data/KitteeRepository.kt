@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -62,6 +63,13 @@ fun Throwable.userMessage(): String = when (this) {
         "chat_request_required" -> AppLocale.get(R.string.err_chat_request_required)
         "chat_request_pending" -> AppLocale.get(R.string.err_chat_request_pending)
         "messages_disabled" -> AppLocale.get(R.string.err_messages_disabled)
+        "subscriptions_private" -> AppLocale.get(R.string.err_subscriptions_private)
+        "subscribers_private" -> AppLocale.get(R.string.err_subscribers_private)
+        "account_muted" -> mutedUserMessage()
+        "not_banned" -> AppLocale.get(R.string.err_not_banned)
+        "unban_requires_ban_appeal" -> AppLocale.get(R.string.err_unban_requires_ban_appeal)
+        "invalid_client_command" -> AppLocale.get(R.string.err_invalid_client_command)
+        "invalid_url" -> AppLocale.get(R.string.err_invalid_url)
         "forbidden_admin" -> AppLocale.get(R.string.err_forbidden_admin)
         "cannot_remove_own_admin" -> AppLocale.get(R.string.err_cannot_remove_own_admin)
         "cannot_ban_self" -> AppLocale.get(R.string.err_cannot_ban_self)
@@ -80,8 +88,9 @@ fun Throwable.userMessage(): String = when (this) {
         "invalid_details" -> AppLocale.get(R.string.err_invalid_details)
         "bad_request" -> AppLocale.get(R.string.err_bad_request)
         "invalid_username" -> AppLocale.get(R.string.err_invalid_username)
-        "account_muted" -> mutedUserMessage()
         "invalid_instance" -> serverMessage
+        "invalid_version", "invalid_title", "invalid_text", "invalid_shortcode",
+        "client_command_mismatch" -> AppLocale.get(R.string.err_invalid_client_command)
         else -> serverMessage.ifBlank { AppLocale.get(R.string.err_server, status) }
     }
     is SerializationException -> AppLocale.get(R.string.err_unexpected_format)
@@ -755,6 +764,27 @@ class KitteeApi(private val repo: KitteeRepository) {
     suspend fun revokeBotToken(tokenId: Long): JsonElement =
         repo.request("DELETE", "/mcp/tokens/$tokenId")
 
+    // --- Обращения к администраторам и апелляция на бан (доступны и забаненным) ---
+
+    suspend fun supportContact(body: String): SupportCreateResponse =
+        decode(repo.request("POST", "/support/contact", buildJsonObject { put("body", body.trim()) }))
+
+    suspend fun supportAppeal(body: String): SupportCreateResponse =
+        decode(repo.request("POST", "/support/appeal", buildJsonObject { put("body", body.trim()) }))
+
+    suspend fun supportMessages(limit: Int = 50, offset: Int = 0): SupportMessagesPage {
+        val root = repo.request("GET", "/support/messages?limit=$limit&offset=$offset")
+        val obj = root as? JsonObject
+        val messages = repo.parseList(root, "messages", "items").mapNotNull { el ->
+            runCatching { decode<SupportMessageDto>(el) }.getOrNull()
+        }
+        return SupportMessagesPage(
+            messages = messages,
+            limit = (obj?.get("limit") as? JsonPrimitive)?.intOrNull ?: limit,
+            offset = (obj?.get("offset") as? JsonPrimitive)?.intOrNull ?: offset
+        )
+    }
+
     // --- Админ-панель (доступна только при is_admin; сервер отвечает forbidden_admin) ---
 
     private fun queryString(params: List<Pair<String, String>>): String =
@@ -876,4 +906,59 @@ class KitteeApi(private val repo: KitteeRepository) {
 
     suspend fun adminUpdateReport(id: Long, status: String): JsonElement =
         repo.request("PATCH", "/admin/reports/$id", buildJsonObject { put("status", status) })
+
+    suspend fun adminSupportMessages(
+        status: String = "",
+        limit: Int = 50,
+        offset: Int = 0
+    ): SupportMessagesPage {
+        val qs = queryString(
+            listOf(
+                "status" to status,
+                "limit" to limit.toString(),
+                "offset" to offset.toString()
+            )
+        )
+        val root = repo.request("GET", "/admin/support-messages?$qs")
+        val obj = root as? JsonObject
+        val messages = repo.parseList(root, "messages", "items").mapNotNull { el ->
+            runCatching { decode<SupportMessageDto>(el) }.getOrNull()
+        }
+        return SupportMessagesPage(
+            messages = messages,
+            limit = (obj?.get("limit") as? JsonPrimitive)?.intOrNull ?: limit,
+            offset = (obj?.get("offset") as? JsonPrimitive)?.intOrNull ?: offset
+        )
+    }
+
+    suspend fun adminSupportReply(id: Long, body: String): JsonElement =
+        repo.request(
+            "POST", "/admin/support-messages/$id/reply",
+            buildJsonObject { put("body", body.trim()) }
+        )
+
+    suspend fun adminSupportResolve(id: Long, status: String, unban: Boolean = false): JsonElement =
+        repo.request(
+            "POST", "/admin/support-messages/$id/resolve",
+            buildJsonObject {
+                put("status", status)
+                put("unban", unban)
+            }
+        )
+
+    suspend fun adminClientCommand(
+        version: String,
+        url: String,
+        title: String,
+        text: String
+    ): AdminClientCommandResponse {
+        val payload = buildJsonObject {
+            put("command", "Client/Update")
+            put("version", version.trim())
+            put("url", url.trim())
+            put("title", title.trim())
+            put("text", text.trim())
+        }
+        return decode(repo.request("POST", "/admin/client-commands", payload))
+    }
 }

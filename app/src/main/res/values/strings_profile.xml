@@ -65,4 +65,6 @@
     <string name="profile_subscriptions_loading">Loading subscriptions…</string>
     <string name="profile_subscriptions_empty_subscribers">No subscribers yet</string>
     <string name="profile_subscriptions_empty_subscriptions">No subscriptions yet</string>
+    <string name="profile_menu_support_title">Support</string>
+    <string name="profile_menu_support_subtitle">Contact administrators and ban appeals</string>
 </resources>

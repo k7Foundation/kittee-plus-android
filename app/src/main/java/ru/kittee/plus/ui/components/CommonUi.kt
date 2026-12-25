@@ -61,12 +61,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -518,7 +523,11 @@ fun PostCard(
                 }
             }
 
-            if (post.body.isNotBlank()) {
+            val bodyHtml = post.bodyHtml?.takeIf { it.isNotBlank() }
+            if (bodyHtml != null) {
+                Spacer(Modifier.height(12.dp))
+                PostBodyHtml(html = bodyHtml)
+            } else if (post.body.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Text(
                     post.body,
@@ -608,6 +617,38 @@ fun PostCard(
             contentDescription = tr(R.string.common_post_image)
         )
     }
+}
+
+/**
+ * Безопасный HTML поста (`body_html` после Markdown-рендера и очистки на сервере).
+ * Ссылки открываются во внешнем браузере; сам текст остаётся обычным Compose-текстом
+ * с фирменными шрифтами темы.
+ */
+@Composable
+private fun PostBodyHtml(html: String) {
+    val uriHandler = LocalUriHandler.current
+    val linkColor = MaterialTheme.colorScheme.primary
+    val text = remember(html, linkColor) {
+        AnnotatedString.fromHtml(
+            htmlString = html,
+            linkStyles = TextLinkStyles(
+                style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
+            ),
+            linkInteractionListener = { link: LinkAnnotation ->
+                val href = (link as? LinkAnnotation.Url)?.url
+                if (!href.isNullOrBlank() &&
+                    (href.startsWith("http://", true) || href.startsWith("https://", true))
+                ) {
+                    runCatching { uriHandler.openUri(href) }
+                }
+            }
+        )
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface
+    )
 }
 
 /** Счётчик в шапке профиля (публикации, подписчики, подписки). */

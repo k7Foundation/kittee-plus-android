@@ -20,24 +20,26 @@ import androidx.compose.ui.unit.sp
  * Два вариативных шрифта Kittee:
  *  - латиница / английский — Google Sans Flex с осью ROND = 100 («Rond 100»);
  *  - кириллица / русский — Roboto Flex (в Google Sans Flex нет кириллических глифов);
- *  - эмодзи — по умолчанию системный Noto Color Emoji; Noto 3D Emoji подключается
+ *  - эмодзи — встроенный Noto Color Emoji; Noto 3D Emoji подключается
  *    только когда это разрешено настройками Lab (8 ГБ+ автоматически, больше 4 ГБ —
- *    вручную) и только если шрифт удалось загрузить.
+ *    вручную) и только если шрифт удалось загрузить. Системный эмодзи-шрифт
+ *    используется лишь как аварийный fallback, если не загрузились оба ассета.
  *
  * Шрифты собираются в один [Typeface] через [Typeface.CustomFallbackBuilder]:
  * Android берёт глифы из Google Sans Flex, для кириллицы переключается на Roboto Flex,
- * а для эмодзи — на Noto 3D Emoji (если он включён) или системный fallback.
+ * а для эмодзи — на Noto 3D Emoji (если он включён) или встроенный Noto Color Emoji.
  * Начертание задаётся осью `wght` вариативного шрифта.
  */
 private const val GOOGLE_SANS_FLEX_ASSET = "fonts/GoogleSansFlex.ttf"
 private const val ROBOTO_FLEX_ASSET = "fonts/RobotoFlex.ttf"
 private const val NOTO_3D_EMOJI_ASSET = "fonts/Noto-3D-watch.ttf"
+private const val NOTO_COLOR_EMOJI_ASSET = "fonts/NotoColorEmoji.ttf"
 private const val ROND_VALUE = 100
 
 private fun kitteeTypeface(
     context: Context,
     weight: Int,
-    emojiFamily: PlatformFontFamily?
+    emojiFamilies: List<PlatformFontFamily>
 ): Typeface {
     val googleSansFlex = PlatformFont.Builder(context.assets, GOOGLE_SANS_FLEX_ASSET)
         .setWeight(weight)
@@ -51,9 +53,7 @@ private fun kitteeTypeface(
     val fallbackFamily = PlatformFontFamily.Builder(robotoFlex).build()
     val builder = Typeface.CustomFallbackBuilder(primaryFamily)
         .addCustomFallback(fallbackFamily)
-    if (emojiFamily != null) {
-        builder.addCustomFallback(emojiFamily)
-    }
+    emojiFamilies.forEach { builder.addCustomFallback(it) }
     return builder
         .setSystemFallback("sans-serif")
         .build()
@@ -63,21 +63,28 @@ private class KitteeFontFamilies(context: Context, useThreeDEmoji: Boolean) {
     private val appContext = context.applicationContext
     private val cache = mutableMapOf<Int, FontFamily>()
 
-    // Noto 3D Emoji — тяжёлый bitmap-шрифт (~35 МБ). Подключается только по явному
-    // разрешению (Lab / 8 ГБ+ ОЗУ), а не на каждом устройстве. Если шрифт не загрузился,
-    // остаётся системный Noto Color Emoji через setSystemFallback("sans-serif").
-    private val emojiFamily: PlatformFontFamily? by lazy {
-        if (!useThreeDEmoji) return@lazy null
-        runCatching {
-            val emojiFont = PlatformFont.Builder(appContext.assets, NOTO_3D_EMOJI_ASSET).build()
-            PlatformFontFamily.Builder(emojiFont).build()
-        }.getOrNull()
+    // Noto 3D Emoji — тяжёлый bitmap-шрифт (~35 МБ) и подключается только по явному
+    // разрешению (Lab / 8 ГБ+ ОЗУ). Обычные эмодзи — встроенный Noto Color Emoji,
+    // а не системный шрифт; если 3D включён и загрузился, он идёт первым.
+    private val emojiFamilies: List<PlatformFontFamily> by lazy {
+        buildList {
+            if (useThreeDEmoji) {
+                runCatching {
+                    val emojiFont = PlatformFont.Builder(appContext.assets, NOTO_3D_EMOJI_ASSET).build()
+                    PlatformFontFamily.Builder(emojiFont).build()
+                }.getOrNull()?.let { add(it) }
+            }
+            runCatching {
+                val colorFont = PlatformFont.Builder(appContext.assets, NOTO_COLOR_EMOJI_ASSET).build()
+                PlatformFontFamily.Builder(colorFont).build()
+            }.getOrNull()?.let { add(it) }
+        }
     }
 
     fun forWeight(weight: FontWeight): FontFamily {
         val wght = weight.weight.coerceIn(1, 1000)
         return cache.getOrPut(wght) {
-            runCatching { FontFamily(kitteeTypeface(appContext, wght, emojiFamily)) }
+            runCatching { FontFamily(kitteeTypeface(appContext, wght, emojiFamilies)) }
                 .getOrDefault(FontFamily.Default)
         }
     }

@@ -57,8 +57,10 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.AlertDialog
@@ -118,9 +120,12 @@ import ru.kittee.plus.data.AdminPost
 import ru.kittee.plus.data.AdminReport
 import ru.kittee.plus.data.AdminUser
 import ru.kittee.plus.data.KitteeApi
+import ru.kittee.plus.data.SupportMessageDto
 import ru.kittee.plus.data.adminReportStatusLabel
 import ru.kittee.plus.data.adminTargetTypeLabel
 import ru.kittee.plus.data.formatUtc
+import ru.kittee.plus.data.supportKindLabel
+import ru.kittee.plus.data.supportStatusLabel
 import ru.kittee.plus.data.userMessage
 import ru.kittee.plus.ui.components.InitialAvatar
 import ru.kittee.plus.ui.components.InfoBanner
@@ -152,7 +157,9 @@ fun AdminScreen(
         tr(R.string.admin_tab_overview),
         tr(R.string.admin_tab_users),
         tr(R.string.admin_tab_posts),
-        tr(R.string.admin_tab_reports)
+        tr(R.string.admin_tab_reports),
+        tr(R.string.admin_tab_support),
+        tr(R.string.admin_tab_client_update)
     )
 
     Scaffold(
@@ -198,7 +205,9 @@ fun AdminScreen(
                 0 -> AdminOverviewTab(api, reloadKey)
                 1 -> AdminUsersTab(api, reloadKey, currentUserId)
                 2 -> AdminPostsTab(api, reloadKey)
-                else -> AdminReportsTab(api, reloadKey)
+                3 -> AdminReportsTab(api, reloadKey)
+                4 -> AdminSupportTab(api, reloadKey)
+                else -> AdminClientUpdateTab(api)
             }
         }
     }
@@ -1793,4 +1802,573 @@ private fun AdminReportStatusDialog(
             TextButton(onClick = onDismiss, enabled = !busy) { Text(tr(R.string.common_cancel)) }
         }
     )
+}
+
+// ------------------------------- Обращения в поддержку -------------------------------
+
+@Composable
+private fun AdminSupportTab(api: KitteeApi, reloadKey: Int) {
+    var statusFilter by remember { mutableStateOf("all") }
+    var messages by remember { mutableStateOf<List<SupportMessageDto>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var replyTo by remember { mutableStateOf<SupportMessageDto?>(null) }
+    var resolveTarget by remember { mutableStateOf<SupportMessageDto?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val filters = listOf("all", "open", "in_review", "resolved", "rejected")
+
+    suspend fun load(reset: Boolean) {
+        if (reset) {
+            loading = true
+            error = null
+        } else {
+            loadingMore = true
+        }
+        try {
+            val page = api.adminSupportMessages(
+                status = statusFilter,
+                limit = ADMIN_PAGE_SIZE,
+                offset = if (reset) 0 else messages.size
+            )
+            messages = if (reset) page.messages else messages + page.messages
+        } catch (e: Exception) {
+            error = e.userMessage()
+        } finally {
+            loading = false
+            loadingMore = false
+        }
+    }
+
+    LaunchedEffect(reloadKey, statusFilter) { load(true) }
+
+    when {
+        loading && messages.isEmpty() -> KitteeLoading(tr(R.string.admin_support_loading))
+        error != null && messages.isEmpty() -> KitteeError(
+            message = error ?: tr(R.string.common_error),
+            onRetry = { scope.launch { load(true) } }
+        )
+        else -> LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filters) { filter ->
+                        FilterChip(
+                            selected = statusFilter == filter,
+                            onClick = { statusFilter = filter },
+                            label = {
+                                Text(
+                                    if (filter == "all") tr(R.string.admin_filter_all)
+                                    else supportStatusLabel(filter)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+            val err = error
+            if (!err.isNullOrBlank()) item { InfoBanner(err, isError = true) }
+            if (messages.isEmpty()) {
+                item {
+                    KitteeEmpty(
+                        title = tr(R.string.admin_support_empty_title),
+                        subtitle = tr(R.string.admin_support_empty_subtitle),
+                        icon = Icons.Rounded.SupportAgent
+                    )
+                }
+            } else {
+                items(messages, key = { it.id }) { message ->
+                    AdminSupportCard(
+                        message = message,
+                        onReply = { replyTo = message },
+                        onResolve = { resolveTarget = message }
+                    )
+                }
+                if (messages.size >= ADMIN_PAGE_SIZE) {
+                    item {
+                        OutlinedButton(
+                            onClick = { scope.launch { load(false) } },
+                            enabled = !loadingMore,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (loadingMore) {
+                                LoadingIndicator(modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(tr(R.string.admin_load_more))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val replyMessage = replyTo
+    if (replyMessage != null) {
+        AdminSupportReplyDialog(
+            message = replyMessage,
+            api = api,
+            onDismiss = { replyTo = null },
+            onDone = {
+                replyTo = null
+                Toast.makeText(
+                    context,
+                    AppLocale.get(R.string.admin_support_reply_sent),
+                    Toast.LENGTH_SHORT
+                ).show()
+                scope.launch { load(true) }
+            }
+        )
+    }
+
+    val resolveMessage = resolveTarget
+    if (resolveMessage != null) {
+        AdminSupportResolveDialog(
+            message = resolveMessage,
+            api = api,
+            onDismiss = { resolveTarget = null },
+            onDone = {
+                resolveTarget = null
+                Toast.makeText(
+                    context,
+                    AppLocale.get(R.string.admin_support_done),
+                    Toast.LENGTH_SHORT
+                ).show()
+                scope.launch { load(true) }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdminSupportCard(
+    message: SupportMessageDto,
+    onReply: () -> Unit,
+    onResolve: () -> Unit
+) {
+    val closed = message.status == "resolved" || message.status == "rejected"
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                InitialAvatar(
+                    name = message.authorNameValue(),
+                    avatarUrl = message.avatarUrl,
+                    size = 40.dp
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        message.authorNameValue(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val login = message.login
+                    val meta = buildList {
+                        if (!login.isNullOrBlank()) add("@$login")
+                        formatUtc(message.createdAt).takeIf { it.isNotBlank() }?.let { add(it) }
+                    }.joinToString(" · ")
+                    if (meta.isNotBlank()) {
+                        Text(
+                            meta,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AdminTag(
+                    text = supportKindLabel(message.kind),
+                    container = MaterialTheme.colorScheme.secondaryContainer,
+                    content = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                AdminTag(
+                    text = supportStatusLabel(message.status),
+                    container = MaterialTheme.colorScheme.tertiaryContainer,
+                    content = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+                if (message.isBanned) {
+                    AdminTag(
+                        text = tr(R.string.admin_support_user_banned),
+                        container = MaterialTheme.colorScheme.errorContainer,
+                        content = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+                if (message.isMuted) {
+                    AdminTag(
+                        text = tr(R.string.admin_support_user_muted),
+                        container = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        content = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                message.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            val reply = message.adminReply?.takeIf { it.isNotBlank() }
+            if (reply != null) {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text(
+                            tr(R.string.support_admin_reply),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(reply, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                TextButton(onClick = onReply, enabled = !closed) {
+                    Text(tr(R.string.admin_support_reply_action))
+                }
+                TextButton(onClick = onResolve, enabled = !closed) {
+                    Text(tr(R.string.admin_support_resolve_action))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminSupportReplyDialog(
+    message: SupportMessageDto,
+    api: KitteeApi,
+    onDismiss: () -> Unit,
+    onDone: () -> Unit
+) {
+    var draft by remember(message.id) { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    AlertDialog(
+        onDismissRequest = { if (!sending) onDismiss() },
+        title = { Text(tr(R.string.admin_support_reply_title, message.id)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { value ->
+                        if (value.length <= 5000) draft = value
+                        error = null
+                    },
+                    label = { Text(tr(R.string.admin_support_reply_label)) },
+                    placeholder = { Text(tr(R.string.admin_support_reply_placeholder)) },
+                    minLines = 3,
+                    maxLines = 6,
+                    enabled = !sending,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val err = error
+                if (!err.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    InfoBanner(err, isError = true)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val body = draft.trim()
+                    if (body.isEmpty()) {
+                        error = AppLocale.get(R.string.admin_support_reply_required)
+                        return@TextButton
+                    }
+                    scope.launch {
+                        sending = true
+                        error = null
+                        try {
+                            api.adminSupportReply(message.id, body)
+                            onDone()
+                        } catch (e: Exception) {
+                            error = e.userMessage()
+                        } finally {
+                            sending = false
+                        }
+                    }
+                },
+                enabled = !sending && draft.isNotBlank()
+            ) {
+                if (sending) {
+                    LoadingIndicator(modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(tr(R.string.admin_support_reply_send))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !sending) { Text(tr(R.string.common_cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun AdminSupportResolveDialog(
+    message: SupportMessageDto,
+    api: KitteeApi,
+    onDismiss: () -> Unit,
+    onDone: () -> Unit
+) {
+    var status by remember(message.id) { mutableStateOf("resolved") }
+    var unban by remember(message.id) { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val canUnban = message.kind == "ban_appeal"
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(tr(R.string.admin_support_resolve_title, message.id)) },
+        text = {
+            Column {
+                listOf("resolved", "rejected").forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable(enabled = !busy) { status = option }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = status == option,
+                            onClick = { status = option },
+                            enabled = !busy
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(supportStatusLabel(option), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                if (canUnban) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                tr(R.string.admin_support_unban),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                tr(R.string.admin_support_unban_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = unban,
+                            onCheckedChange = { unban = it },
+                            enabled = !busy
+                        )
+                    }
+                }
+                val err = error
+                if (!err.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    InfoBanner(err, isError = true)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        error = null
+                        try {
+                            api.adminSupportResolve(
+                                id = message.id,
+                                status = status,
+                                unban = canUnban && unban
+                            )
+                            onDone()
+                        } catch (e: Exception) {
+                            error = e.userMessage()
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = !busy
+            ) {
+                if (busy) {
+                    LoadingIndicator(modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(tr(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(tr(R.string.common_cancel)) }
+        }
+    )
+}
+
+// ------------------------------- Рассылка Client/Update -------------------------------
+
+@Composable
+private fun AdminClientUpdateTab(api: KitteeApi) {
+    var version by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Notifications, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Text(
+                        tr(R.string.admin_client_update_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(R.string.admin_client_update_subtitle),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        OutlinedTextField(
+            value = version,
+            onValueChange = { value -> if (value.length <= 64) version = value; error = null },
+            label = { Text(tr(R.string.admin_client_update_version)) },
+            placeholder = { Text(tr(R.string.admin_client_update_version_hint)) },
+            singleLine = true,
+            enabled = !sending,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = url,
+            onValueChange = { value -> if (value.length <= 1000) url = value; error = null },
+            label = { Text(tr(R.string.admin_client_update_url)) },
+            placeholder = { Text(tr(R.string.admin_client_update_url_hint)) },
+            singleLine = true,
+            enabled = !sending,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = title,
+            onValueChange = { value -> if (value.length <= 200) title = value; error = null },
+            label = { Text(tr(R.string.admin_client_update_notification_title)) },
+            placeholder = { Text(tr(R.string.admin_client_update_notification_title_hint)) },
+            singleLine = true,
+            enabled = !sending,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = text,
+            onValueChange = { value -> if (value.length <= 5000) text = value; error = null },
+            label = { Text(tr(R.string.admin_client_update_text)) },
+            placeholder = { Text(tr(R.string.admin_client_update_text_hint)) },
+            minLines = 4,
+            maxLines = 9,
+            enabled = !sending,
+            modifier = Modifier.fillMaxWidth()
+        )
+        val err = error
+        if (!err.isNullOrBlank()) {
+            InfoBanner(err, isError = true)
+        }
+        Button(
+            onClick = {
+                val link = url.trim()
+                if (link.isNotEmpty() && !link.startsWith("http://", true) && !link.startsWith("https://", true)) {
+                    error = AppLocale.get(R.string.admin_client_update_invalid_url)
+                    return@Button
+                }
+                scope.launch {
+                    sending = true
+                    error = null
+                    try {
+                        val response = api.adminClientCommand(
+                            version = version.trim(),
+                            url = link,
+                            title = title.trim(),
+                            text = text.trim()
+                        )
+                        Toast.makeText(
+                            context,
+                            AppLocale.get(R.string.admin_client_update_sent, response.notified),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        url = ""
+                        title = ""
+                        text = ""
+                    } catch (e: Exception) {
+                        error = e.userMessage()
+                    } finally {
+                        sending = false
+                    }
+                }
+            },
+            enabled = !sending && (version.isNotBlank() || url.isNotBlank() || title.isNotBlank() || text.isNotBlank()),
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) {
+            if (sending) {
+                LoadingIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(tr(R.string.admin_client_update_send))
+        }
+    }
 }

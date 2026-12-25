@@ -93,4 +93,8 @@
     <string name="language_menu_title">Language</string>
     <string name="language_menu_subtitle">Current: %1$s</string>
     <string name="language_chip">Language</string>
+    <string name="privacy_field_subscriptions_title">Who can see subscriptions</string>
+    <string name="privacy_field_subscriptions_desc">Your list of subscriptions on your profile</string>
+    <string name="privacy_field_subscribers_title">Who can see subscribers</string>
+    <string name="privacy_field_subscribers_desc">Your list of subscribers on your profile</string>
 </resources>

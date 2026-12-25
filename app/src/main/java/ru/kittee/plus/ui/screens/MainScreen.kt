@@ -127,6 +127,7 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
                     navController.navigate("public/${Uri.encode(username)}")
                 },
                 onOpenPrivacy = { navController.navigate("privacy") },
+                onOpenSupport = { navController.navigate("support") },
                 onOpenMcp = { navController.navigate("mcp") },
                 onOpenBots = { navController.navigate("bots") },
                 onOpenInstances = { navController.navigate("instances") },
@@ -193,6 +194,13 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
         }
         composable("privacy") {
             PrivacyScreen(api = container.api, onBack = { navController.popBackStack() })
+        }
+        composable("support") {
+            SupportScreen(
+                api = container.api,
+                me = state.me,
+                onBack = { navController.popBackStack() }
+            )
         }
         composable("mcp") {
             McpTokensScreen(api = container.api, onBack = { navController.popBackStack() })
@@ -267,6 +275,7 @@ private fun MainTabs(
     onOpenChat: (ChatDto) -> Unit,
     onOpenPublicProfile: (String) -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenSupport: () -> Unit,
     onOpenMcp: () -> Unit,
     onOpenBots: () -> Unit,
     onOpenInstances: () -> Unit,
@@ -278,6 +287,29 @@ private fun MainTabs(
     var showComposer by rememberSaveable { mutableStateOf(false) }
     var backProgress by remember { mutableFloatStateOf(0f) }
     val notifications by notificationsViewModel.state.collectAsStateWithLifecycle()
+    var handledCommandIds by remember { mutableStateOf(setOf<Long>()) }
+
+    LaunchedEffect(Unit) { notificationsViewModel.ensureLoaded() }
+
+    // Команда Client/Update приходит по WebSocket или в истории уведомлений.
+    // Показываем только диалог с кнопкой перехода по http(s)-ссылке — без автообновления.
+    val pendingUpdate = notifications.notifications.firstOrNull { item ->
+        !item.isRead && item.id !in handledCommandIds && item.clientUpdateInfo() != null
+    }?.let { it to it.clientUpdateInfo()!! }
+    if (pendingUpdate != null) {
+        val (notification, update) = pendingUpdate
+        ClientUpdateDialog(
+            update = update,
+            onDismiss = {
+                handledCommandIds = handledCommandIds + notification.id
+                notificationsViewModel.markRead(notification.id)
+            },
+            onOpenUrl = { url ->
+                handledCommandIds = handledCommandIds + notification.id
+                notificationsViewModel.markRead(notification.id)
+            }
+        )
+    }
 
     // Системный predictive back: с любой вкладки возвращаемся на «Ленту»,
     // и только со стартовой вкладки выходим из приложения. Во время жеста
@@ -373,6 +405,7 @@ private fun MainTabs(
                     app = app,
                     state = state,
                     onOpenPrivacy = onOpenPrivacy,
+                    onOpenSupport = onOpenSupport,
                     onOpenMcp = onOpenMcp,
                     onOpenBots = onOpenBots,
                     onOpenInstances = onOpenInstances,

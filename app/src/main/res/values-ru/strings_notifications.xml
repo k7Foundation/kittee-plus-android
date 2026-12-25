@@ -18,4 +18,10 @@
     <string name="notif_post_hidden_no_reason">%1$s скрыл(а) ваш пост</string>
     <string name="notif_request_email">%1$s просит добавить почту. Добавьте и подтвердите её в профиле.</string>
     <string name="notif_default">Новое уведомление</string>
+    <string name="notif_client_update">Обновление клиента</string>
+    <string name="notif_client_update_action">Открыть обновление</string>
+    <string name="client_update_version">Версия %1$s</string>
+    <string name="client_update_later">Позже</string>
+    <string name="notif_support_reply">%1$s ответил(а) на ваше обращение в поддержку: %2$s</string>
+    <string name="notif_support_reply_empty">Поддержка ответила на ваше обращение</string>
 </resources>

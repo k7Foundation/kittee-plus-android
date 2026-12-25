@@ -46,4 +46,10 @@
     <string name="err_invalid_details">Report details must be at most 2000 characters</string>
     <string name="err_bad_request">Invalid request</string>
     <string name="err_invalid_username">Invalid username</string>
+    <string name="err_subscriptions_private">The user\'s subscriptions are hidden</string>
+    <string name="err_subscribers_private">The user\'s subscribers are hidden</string>
+    <string name="err_not_banned">This action is available only for blocked accounts</string>
+    <string name="err_unban_requires_ban_appeal">Unblocking is available only for ban appeals</string>
+    <string name="err_invalid_client_command">Invalid client command</string>
+    <string name="err_invalid_url">Invalid link - only http and https are allowed</string>
 </resources>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_title">Поддержка</string>
+    <string name="support_loading">Загрузка обращений…</string>
+    <string name="support_compose_title">Новое обращение</string>
+    <string name="support_compose_subtitle">Опишите вопрос — администраторы ответят в истории ниже</string>
+    <string name="support_banned_note">Ваш аккаунт заблокирован. Вы можете обратиться к администрации или обжаловать блокировку.</string>
+    <string name="support_banned_note_reason">Ваш аккаунт заблокирован: %1$s. Вы можете обратиться к администрации или обжаловать блокировку.</string>
+    <string name="support_muted_note">Вы заглушены. Здесь вы всё ещё можете обратиться к администрации.</string>
+    <string name="support_muted_note_reason">Вы заглушены: %1$s. Здесь вы всё ещё можете обратиться к администрации.</string>
+    <string name="support_message_label">Сообщение</string>
+    <string name="support_message_placeholder">Опишите вопрос или ситуацию</string>
+    <string name="support_message_counter">%1$d / %2$d</string>
+    <string name="support_message_required">Введите сообщение</string>
+    <string name="support_message_too_long">Сообщение слишком длинное (не более 5000 символов)</string>
+    <string name="support_send">Отправить обращение</string>
+    <string name="support_send_appeal">Отправить апелляцию</string>
+    <string name="support_sent">Обращение отправлено</string>
+    <string name="support_history_title">История обращений</string>
+    <string name="support_empty_title">Обращений пока нет</string>
+    <string name="support_empty_subtitle">Здесь появятся ваши обращения и ответы администраторов</string>
+    <string name="support_kind_contact">Обращение</string>
+    <string name="support_kind_appeal">Апелляция на бан</string>
+    <string name="support_status_open">Открыто</string>
+    <string name="support_status_in_review">На рассмотрении</string>
+    <string name="support_status_resolved">Решено</string>
+    <string name="support_status_rejected">Отклонено</string>
+    <string name="support_admin_reply">Ответ администратора</string>
+    <string name="support_resolved_at">Закрыто: %1$s</string>
+
+    <string name="admin_tab_support">Обращения</string>
+    <string name="admin_tab_client_update">Обновление клиента</string>
+    <string name="admin_support_loading">Загрузка обращений…</string>
+    <string name="admin_support_empty_title">Обращений нет</string>
+    <string name="admin_support_empty_subtitle">Здесь появятся обращения пользователей по выбранному фильтру</string>
+    <string name="admin_support_user_banned">Заблокирован</string>
+    <string name="admin_support_user_muted">Заглушён</string>
+    <string name="admin_support_reply_action">Ответить</string>
+    <string name="admin_support_reply_title">Ответ на обращение #%1$d</string>
+    <string name="admin_support_reply_label">Текст ответа</string>
+    <string name="admin_support_reply_placeholder">Напишите ответ пользователю</string>
+    <string name="admin_support_reply_send">Отправить ответ</string>
+    <string name="admin_support_reply_required">Введите ответ</string>
+    <string name="admin_support_reply_sent">Ответ отправлен</string>
+    <string name="admin_support_resolve_action">Закрыть</string>
+    <string name="admin_support_resolve_title">Закрытие обращения #%1$d</string>
+    <string name="admin_support_unban">Разблокировать пользователя</string>
+    <string name="admin_support_unban_desc">Доступно только для апелляций на блокировку</string>
+    <string name="admin_support_done">Обращение обновлено</string>
+
+    <string name="admin_client_update_title">Отправить обновление клиента</string>
+    <string name="admin_client_update_subtitle">Все активные пользователи получат уведомление с кнопкой перехода по ссылке. Автоматически ничего не устанавливается.</string>
+    <string name="admin_client_update_version">Версия</string>
+    <string name="admin_client_update_version_hint">Например, 1.2.0 (до 64 символов)</string>
+    <string name="admin_client_update_url">Ссылка (http или https)</string>
+    <string name="admin_client_update_url_hint">https://…</string>
+    <string name="admin_client_update_notification_title">Заголовок</string>
+    <string name="admin_client_update_notification_title_hint">До 200 символов</string>
+    <string name="admin_client_update_text">Текст сообщения</string>
+    <string name="admin_client_update_text_hint">До 5000 символов</string>
+    <string name="admin_client_update_send">Отправить всем</string>
+    <string name="admin_client_update_sent">Уведомление отправлено пользователям: %1$d</string>
+    <string name="admin_client_update_invalid_url">Ссылка должна начинаться с http:// или https://</string>
+</resources>

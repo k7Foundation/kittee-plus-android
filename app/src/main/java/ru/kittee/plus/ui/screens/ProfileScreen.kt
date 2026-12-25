@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -125,6 +126,7 @@ fun ProfileScreen(
     app: AppViewModel,
     state: AppUiState,
     onOpenPrivacy: () -> Unit,
+    onOpenSupport: () -> Unit,
     onOpenMcp: () -> Unit,
     onOpenBots: () -> Unit,
     onOpenInstances: () -> Unit,
@@ -613,6 +615,16 @@ fun ProfileScreen(
                             onClick = {
                                 showSheet = false
                                 onOpenPrivacy()
+                            }
+                        )
+                        ProfileMenuDivider()
+                        ProfileMenuItem(
+                            icon = Icons.Rounded.SupportAgent,
+                            title = tr(R.string.profile_menu_support_title),
+                            subtitle = tr(R.string.profile_menu_support_subtitle),
+                            onClick = {
+                                showSheet = false
+                                onOpenSupport()
                             }
                         )
                         ProfileMenuDivider()

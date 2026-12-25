@@ -65,4 +65,6 @@
     <string name="profile_subscriptions_loading">Загружаем подписки…</string>
     <string name="profile_subscriptions_empty_subscribers">Подписчиков пока нет</string>
     <string name="profile_subscriptions_empty_subscriptions">Подписок пока нет</string>
+    <string name="profile_menu_support_title">Поддержка</string>
+    <string name="profile_menu_support_subtitle">Связь с администрацией и апелляция на блокировку</string>
 </resources>

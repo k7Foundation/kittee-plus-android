@@ -106,6 +106,11 @@ data class UserDto(
     val kv: Boolean = false,
     @SerialName("original_kv_user") val originalKvUser: Boolean = false,
     @SerialName("account_migrated") val accountMigrated: Boolean = false,
+    @SerialName("is_banned") val isBanned: Boolean = false,
+    @SerialName("banned_reason") val bannedReason: String? = null,
+    @SerialName("is_muted") val isMuted: Boolean = false,
+    @SerialName("muted_until") val mutedUntil: String? = null,
+    @SerialName("muted_reason") val mutedReason: String? = null,
     @SerialName("migrated_from_kv") val migratedFromKv: Boolean = false,
     @SerialName("created_at") val createdAt: String? = null,
     val followers: JsonElement? = null,
@@ -149,6 +154,8 @@ data class UserDto(
 data class PostDto(
     val id: Long = 0,
     val body: String = "",
+    /** Безопасный HTML после Markdown-рендера на сервере (если сервер его прислал). */
+    @SerialName("body_html") val bodyHtml: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("ai_generated") val aiGenerated: Boolean = false,
@@ -341,14 +348,159 @@ data class NotificationDto(
                 else AppLocale.get(R.string.notif_post_hidden, actor, reason)
             }
             "request_email" -> AppLocale.get(R.string.notif_request_email, actor)
+            "client_update" -> clientUpdateInfo()?.let { info ->
+                info.title.ifBlank { info.text.lineSequence().firstOrNull().orEmpty().trim() }
+            }?.takeIf { it.isNotBlank() } ?: AppLocale.get(R.string.notif_client_update)
+            "support_reply" -> {
+                val reply = message?.trim().orEmpty().ifBlank {
+                    params["message"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }.orEmpty()
+                }
+                if (reply.isBlank()) AppLocale.get(R.string.notif_support_reply_empty, actor)
+                else AppLocale.get(R.string.notif_support_reply, actor, reply)
+            }
             else -> message ?: when (type) {
                 "like" -> AppLocale.get(R.string.notif_like_post, actor)
                 "comment" -> AppLocale.get(R.string.notif_comment_post, actor, preview ?: "…")
                 "follow" -> AppLocale.get(R.string.notif_follow_user, actor)
+                "client_command" -> clientUpdateInfo()?.let { info ->
+                    info.title.ifBlank { info.text.lineSequence().firstOrNull().orEmpty().trim() }
+                }?.takeIf { it.isNotBlank() } ?: AppLocale.get(R.string.notif_client_update)
+                "support_reply" -> AppLocale.get(R.string.notif_support_reply_empty, actor)
                 else -> AppLocale.get(R.string.notif_default)
             }
         }
     }
+
+    fun isClientCommand(): Boolean =
+        type == "client_command" || template == "client_update" || message?.contains(CLIENT_UPDATE_SHORTCODE) == true
+
+    /**
+     * Разбирает команду `Client/Update` из структурных `params` или шорткода в `message`.
+     * Возвращает null, если это не команда обновления или в ней нет допустимого http(s)-URL.
+     * Произвольные команды и ссылки не исполняются.
+     */
+    fun clientUpdateInfo(): ClientUpdateInfo? {
+        if (!isClientCommand()) return null
+        val param: (String) -> String? = { key ->
+            params[key]?.let { if (it is JsonPrimitive) it.contentOrNull else null }?.trim()?.ifBlank { null }
+        }
+        val parsed = parseClientUpdateShortcode(message)
+        val command = param("command") ?: if (parsed != null) "Client/Update" else null
+        if (command != "Client/Update") return null
+        val title: String = param("title").orEmpty()
+        val fallbackText: String? =
+            param("text") ?: params["message"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
+        val text: String = cleanClientUpdateText(message) ?: fallbackText ?: ""
+        val version = param("version") ?: parsed?.first
+        val url = sanitizeClientUpdateUrl(param("url") ?: parsed?.second)
+        return ClientUpdateInfo(title = title, text = text, version = version, url = url)
+    }
+
+    companion object {
+        private const val CLIENT_UPDATE_SHORTCODE = "@#@Client/Update"
+        private val shortcodeRegex = Regex("""(?:@)?#@Client/Update(?:\?([^\s]+))?""")
+
+        fun cleanClientUpdateText(message: String?): String? {
+            val cleaned = message?.replace(shortcodeRegex, "")?.trim()
+            return cleaned?.takeIf { it.isNotBlank() }
+        }
+
+        fun sanitizeClientUpdateUrl(raw: String?): String? {
+            val url = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+            return url.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+        }
+
+        fun parseClientUpdateShortcode(message: String?): Pair<String?, String?>? {
+            val match = shortcodeRegex.find(message ?: return null) ?: return null
+            val query = match.groupValues.getOrNull(1).orEmpty()
+            if (query.isBlank()) return null to null
+            var version: String? = null
+            var url: String? = null
+            for (part in query.split('&')) {
+                val key = part.substringBefore('=', "")
+                val value = java.net.URLDecoder.decode(part.substringAfter('=', ""), "UTF-8")
+                when (key) {
+                    "version" -> version = value.trim().ifBlank { null }
+                    "url" -> url = value.trim().ifBlank { null }
+                }
+            }
+            return version to url
+        }
+    }
+}
+
+/** Разобранная команда обновления клиента (`Client/Update`). */
+data class ClientUpdateInfo(
+    val title: String = "",
+    val text: String = "",
+    val version: String? = null,
+    val url: String? = null
+)
+
+/** Обращение в поддержку (`/support/contact`, `/support/appeal`, `/support/messages`). */
+@Serializable
+data class SupportMessageDto(
+    val id: Long = 0,
+    @SerialName("user_id") val userId: Long? = null,
+    val login: String? = null,
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val kind: String = "contact",
+    val body: String = "",
+    val status: String = "open",
+    @SerialName("admin_reply") val adminReply: String? = null,
+    @SerialName("admin_reply_at") val adminReplyAt: String? = null,
+    @SerialName("resolved_at") val resolvedAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("is_banned") val isBanned: Boolean = false,
+    @SerialName("is_muted") val isMuted: Boolean = false
+) {
+    fun authorNameValue(): String =
+        displayName?.ifBlank { null } ?: login?.let { "@$it" } ?: AppLocale.get(R.string.common_user_fallback)
+
+    fun authorBadgeUrls(): List<String> = emptyList()
+}
+
+@Serializable
+data class SupportCreateResponse(
+    val status: String = "ok",
+    val id: Long = 0,
+    val kind: String? = null,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class SupportMessagesPage(
+    val messages: List<SupportMessageDto> = emptyList(),
+    val limit: Int = 50,
+    val offset: Int = 0
+)
+
+/** Ответ `POST /api/v1/admin/client-commands`. */
+@Serializable
+data class AdminClientCommandResponse(
+    val status: String = "ok",
+    val id: Long = 0,
+    val notified: Long = 0,
+    val command: String? = null,
+    val version: String? = null,
+    val url: String? = null,
+    val shortcode: String? = null
+)
+
+/** Человекочитаемые названия типов обращений. */
+fun supportKindLabel(kind: String): String = when (kind) {
+    "ban_appeal" -> AppLocale.get(R.string.support_kind_appeal)
+    else -> AppLocale.get(R.string.support_kind_contact)
+}
+
+/** Человекочитаемые названия статусов обращений. */
+fun supportStatusLabel(status: String): String = when (status) {
+    "open" -> AppLocale.get(R.string.support_status_open)
+    "in_review" -> AppLocale.get(R.string.support_status_in_review)
+    "resolved" -> AppLocale.get(R.string.support_status_resolved)
+    "rejected" -> AppLocale.get(R.string.support_status_rejected)
+    else -> status
 }
 
 @Serializable
@@ -408,6 +560,8 @@ data class PrivacySettings(
     @SerialName("who_can_friend_request") val whoCanFriendRequest: String = "all",
     @SerialName("who_can_comment") val whoCanComment: String = "all",
     @SerialName("who_can_view_posts") val whoCanViewPosts: String = "all",
+    @SerialName("who_can_see_subscriptions") val whoCanSeeSubscriptions: String = "all",
+    @SerialName("who_can_see_subscribers") val whoCanSeeSubscribers: String = "all",
     @SerialName("profile_type") val profileType: String = "public",
     val options: Map<String, List<String>> = emptyMap()
 )

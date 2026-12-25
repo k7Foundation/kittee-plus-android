@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_title">Support</string>
+    <string name="support_loading">Loading requests…</string>
+    <string name="support_compose_title">New request</string>
+    <string name="support_compose_subtitle">Describe the issue — administrators will reply in the history below</string>
+    <string name="support_banned_note">Your account is blocked. You can contact administrators or appeal the block.</string>
+    <string name="support_banned_note_reason">Your account is blocked: %1$s. You can contact administrators or appeal the block.</string>
+    <string name="support_muted_note">You are muted. You can still contact administrators here.</string>
+    <string name="support_muted_note_reason">You are muted: %1$s. You can still contact administrators here.</string>
+    <string name="support_message_label">Message</string>
+    <string name="support_message_placeholder">Describe your question or situation</string>
+    <string name="support_message_counter">%1$d / %2$d</string>
+    <string name="support_message_required">Enter a message</string>
+    <string name="support_message_too_long">The message is too long (maximum 5000 characters)</string>
+    <string name="support_send">Send request</string>
+    <string name="support_send_appeal">Send appeal</string>
+    <string name="support_sent">Request sent</string>
+    <string name="support_history_title">Request history</string>
+    <string name="support_empty_title">No requests yet</string>
+    <string name="support_empty_subtitle">Your requests and administrator replies will appear here</string>
+    <string name="support_kind_contact">Contact</string>
+    <string name="support_kind_appeal">Ban appeal</string>
+    <string name="support_status_open">Open</string>
+    <string name="support_status_in_review">In review</string>
+    <string name="support_status_resolved">Resolved</string>
+    <string name="support_status_rejected">Rejected</string>
+    <string name="support_admin_reply">Administrator reply</string>
+    <string name="support_resolved_at">Closed: %1$s</string>
+
+    <string name="admin_tab_support">Support</string>
+    <string name="admin_tab_client_update">Client update</string>
+    <string name="admin_support_loading">Loading requests…</string>
+    <string name="admin_support_empty_title">No requests</string>
+    <string name="admin_support_empty_subtitle">User requests in this filter will appear here</string>
+    <string name="admin_support_user_banned">Blocked</string>
+    <string name="admin_support_user_muted">Muted</string>
+    <string name="admin_support_reply_action">Reply</string>
+    <string name="admin_support_reply_title">Reply to request #%1$d</string>
+    <string name="admin_support_reply_label">Reply text</string>
+    <string name="admin_support_reply_placeholder">Write a reply to the user</string>
+    <string name="admin_support_reply_send">Send reply</string>
+    <string name="admin_support_reply_required">Enter a reply</string>
+    <string name="admin_support_reply_sent">Reply sent</string>
+    <string name="admin_support_resolve_action">Resolve</string>
+    <string name="admin_support_resolve_title">Resolve request #%1$d</string>
+    <string name="admin_support_unban">Unblock the user</string>
+    <string name="admin_support_unban_desc">Available only for ban appeals</string>
+    <string name="admin_support_done">Request updated</string>
+
+    <string name="admin_client_update_title">Send client update</string>
+    <string name="admin_client_update_subtitle">All active users will receive a notification with a button to open the update link. Nothing is installed automatically.</string>
+    <string name="admin_client_update_version">Version</string>
+    <string name="admin_client_update_version_hint">For example, 1.2.0 (up to 64 characters)</string>
+    <string name="admin_client_update_url">Link (http or https)</string>
+    <string name="admin_client_update_url_hint">https://…</string>
+    <string name="admin_client_update_notification_title">Title</string>
+    <string name="admin_client_update_notification_title_hint">Up to 200 characters</string>
+    <string name="admin_client_update_text">Message text</string>
+    <string name="admin_client_update_text_hint">Up to 5000 characters</string>
+    <string name="admin_client_update_send">Send to all</string>
+    <string name="admin_client_update_sent">Notification sent to users: %1$d</string>
+    <string name="admin_client_update_invalid_url">The link must start with http:// or https://</string>
+</resources>

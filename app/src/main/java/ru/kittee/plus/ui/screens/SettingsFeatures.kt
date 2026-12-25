@@ -136,6 +136,8 @@ private fun privacyFields(settings: PrivacySettings): List<PrivacyField> {
         "who_can_friend_request" to listOf("all", "friends_of_friends", "nobody"),
         "who_can_comment" to listOf("all", "friends", "nobody"),
         "who_can_view_posts" to listOf("all", "friends", "friends_of_friends"),
+        "who_can_see_subscriptions" to listOf("all", "friends", "friends_of_friends", "nobody"),
+        "who_can_see_subscribers" to listOf("all", "friends", "friends_of_friends", "nobody"),
         "profile_type" to listOf("public", "private")
     )
     fun opts(key: String): List<String> = settings.options[key]?.takeIf { it.isNotEmpty() } ?: defaults[key].orEmpty()
@@ -159,6 +161,16 @@ private fun privacyFields(settings: PrivacySettings): List<PrivacyField> {
             "who_can_view_posts", tr(R.string.privacy_field_view_title),
             tr(R.string.privacy_field_view_desc), opts("who_can_view_posts"),
             { it.whoCanViewPosts }, { s, v -> s.copy(whoCanViewPosts = v) }
+        ),
+        PrivacyField(
+            "who_can_see_subscriptions", tr(R.string.privacy_field_subscriptions_title),
+            tr(R.string.privacy_field_subscriptions_desc), opts("who_can_see_subscriptions"),
+            { it.whoCanSeeSubscriptions }, { s, v -> s.copy(whoCanSeeSubscriptions = v) }
+        ),
+        PrivacyField(
+            "who_can_see_subscribers", tr(R.string.privacy_field_subscribers_title),
+            tr(R.string.privacy_field_subscribers_desc), opts("who_can_see_subscribers"),
+            { it.whoCanSeeSubscribers }, { s, v -> s.copy(whoCanSeeSubscribers = v) }
         ),
         PrivacyField(
             "profile_type", tr(R.string.privacy_field_profile_title),

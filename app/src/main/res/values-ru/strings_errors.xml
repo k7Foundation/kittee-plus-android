@@ -46,4 +46,10 @@
     <string name="err_invalid_details">Подробности жалобы — не длиннее 2000 символов</string>
     <string name="err_bad_request">Некорректный запрос</string>
     <string name="err_invalid_username">Некорректный username</string>
+    <string name="err_subscriptions_private">Подписки пользователя скрыты</string>
+    <string name="err_subscribers_private">Подписчики пользователя скрыты</string>
+    <string name="err_not_banned">Действие доступно только для заблокированных аккаунтов</string>
+    <string name="err_unban_requires_ban_appeal">Разблокировка доступна только для апелляций на блокировку</string>
+    <string name="err_invalid_client_command">Некорректная команда клиента</string>
+    <string name="err_invalid_url">Некорректная ссылка - разрешены только http и https</string>
 </resources>
