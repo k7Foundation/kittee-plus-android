@@ -27,6 +27,7 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +96,10 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
     var selectedPost by remember { mutableStateOf<PostDto?>(null) }
     var selectedChat by remember { mutableStateOf<ChatDto?>(null) }
 
+    LaunchedEffect(state.activeInstanceId, state.me?.id) {
+        app.refreshLegal()
+    }
+
     NavHost(navController = navController, startDestination = "home") {
         composable("home") {
             MainTabs(
@@ -119,7 +124,10 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
                 onOpenMcp = { navController.navigate("mcp") },
                 onOpenBots = { navController.navigate("bots") },
                 onOpenInstances = { navController.navigate("instances") },
-                onOpenLegal = { navController.navigate("legal") },
+                onOpenLegal = {
+                    app.acknowledgeLegalUpdates()
+                    navController.navigate("legal")
+                },
                 onOpenLab = { navController.navigate("lab") },
                 onOpenAdmin = { navController.navigate("admin") }
             )
@@ -211,6 +219,17 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
                 onBack = { navController.popBackStack() }
             )
         }
+    }
+
+    if (state.legalUpdates.isNotEmpty()) {
+        LegalUpdateDialog(
+            updates = state.legalUpdates,
+            onOpenDocument = { docId ->
+                app.acknowledgeLegalUpdates()
+                navController.navigate("legal/${Uri.encode(docId)}")
+            },
+            onAcknowledge = { app.acknowledgeLegalUpdates() }
+        )
     }
 }
 

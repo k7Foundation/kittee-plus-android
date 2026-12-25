@@ -20,6 +20,8 @@ import ru.kittee.plus.data.AppInstance
 import ru.kittee.plus.data.InstanceConfig
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
+import ru.kittee.plus.data.LegalMeta
+import ru.kittee.plus.data.LegalPrefs
 import ru.kittee.plus.data.OFFICIAL_INSTANCE_ID
 import ru.kittee.plus.data.UserDto
 import ru.kittee.plus.data.userMessage
@@ -41,7 +43,8 @@ data class AppUiState(
     val verifyError: String? = null,
     val verifyInfo: String? = null,
     val emailSaving: Boolean = false,
-    val emailError: String? = null
+    val emailError: String? = null,
+    val legalUpdates: List<LegalMeta> = emptyList()
 )
 
 class AppViewModel(private val container: AppContainer) : ViewModel() {
@@ -133,6 +136,47 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /**
+     * Проверяет, менялись ли политика конфиденциальности или условия использования
+     * на активном инстансе. При первом запуске просто запоминает актуальные даты,
+     * при изменении — показывает оповещение.
+     */
+    fun refreshLegal() {
+        viewModelScope.launch {
+            val instanceId = repo.activeId()
+            val docs = try {
+                api.legalList()
+            } catch (_: Exception) {
+                return@launch
+            }
+            if (instanceId != repo.activeId()) return@launch
+            val seen = LegalPrefs.loadSeen(container.appContext, instanceId, docs)
+            val merged = LegalPrefs.mergeBaseline(seen, docs)
+            val added = merged.filter { (docId, date) -> seen[docId] != date }
+            LegalPrefs.saveSeen(container.appContext, instanceId, added)
+            val updates = LegalPrefs.findUpdates(docs, seen)
+            _state.update { current ->
+                if (current.activeInstanceId == instanceId) {
+                    current.copy(legalUpdates = updates)
+                } else {
+                    current
+                }
+            }
+        }
+    }
+
+    /** Пользователь ознакомился с обновлёнными документами — больше не показываем оповещение. */
+    fun acknowledgeLegalUpdates() {
+        val updates = _state.value.legalUpdates
+        if (updates.isEmpty()) return
+        LegalPrefs.saveSeen(
+            container.appContext,
+            repo.activeId(),
+            LegalPrefs.currentDates(updates)
+        )
+        _state.update { it.copy(legalUpdates = emptyList()) }
+    }
+
     fun selectInstance(instanceId: String) {
         if (instanceId == repo.activeId()) return
         viewModelScope.launch {
@@ -154,10 +198,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     verifyError = null,
                     verifyInfo = null,
                     emailSaving = false,
-                    emailError = null
+                    emailError = null,
+                    legalUpdates = emptyList()
                 )
             }
             refreshConfig()
+            refreshLegal()
             if (newToken != null) {
                 try {
                     val me = api.me()
@@ -218,10 +264,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     verifyEmail = null,
                     verifyRequestedAt = null,
                     verifyError = null,
-                    verifyInfo = null
+                    verifyInfo = null,
+                    legalUpdates = emptyList()
                 )
             }
             refreshConfig()
+            refreshLegal()
             if (newToken != null) {
                 viewModelScope.launch {
                     try {
@@ -520,7 +568,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 authError = null,
                 authInfo = null,
                 emailSaving = false,
-                emailError = null
+                emailError = null,
+                legalUpdates = emptyList()
             )
         }
     }
@@ -538,7 +587,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 verifyError = null,
                 verifyInfo = null,
                 authError = "Сессия истекла — войдите снова.",
-                authInfo = null
+                authInfo = null,
+                legalUpdates = emptyList()
             )
         }
     }

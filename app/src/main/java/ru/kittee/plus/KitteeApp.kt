@@ -7,6 +7,7 @@
 package ru.kittee.plus
 
 import android.app.Application
+import android.content.Context
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -16,6 +17,7 @@ import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
 
 class AppContainer(context: Application) {
+    val appContext: Context = context.applicationContext
     val repository = KitteeRepository(context)
     val api = KitteeApi(repository)
 }

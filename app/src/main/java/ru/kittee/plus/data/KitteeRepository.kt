@@ -443,12 +443,8 @@ class KitteeApi(private val repo: KitteeRepository) {
     suspend fun updatePrivacy(patch: JsonObject): JsonElement =
         repo.request("PATCH", "/privacy", patch)
 
-    suspend fun legalList(): List<LegalMeta> {
-        val root = repo.request("GET", "/legal", auth = false)
-        return repo.parseList(root, "documents", "items", "legal", "docs").mapNotNull { el ->
-            runCatching { decode<LegalMeta>(el) }.getOrNull()
-        }
-    }
+    suspend fun legalList(): List<LegalMeta> =
+        parseLegalMetas(repo.request("GET", "/legal", auth = false))
 
     suspend fun legalDocument(id: String): LegalDocument =
         decode(repo.request("GET", "/legal/${id.trim('/')}", auth = false))

@@ -160,14 +160,14 @@ fun FeedScreen(
                     .padding(top = 2.dp)
             ) {
                 Text(
-                    "Привет, $greetingName!",
+                    "Здравствуйте, $greetingName!",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "Смотри, что происходит в Kittee",
+                    "Смотрите, что происходит в Kittee",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

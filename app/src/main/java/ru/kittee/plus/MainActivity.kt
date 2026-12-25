@@ -64,6 +64,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // При возвращении в приложение проверяем, не обновились ли политика и условия.
+        appViewModel.refreshLegal()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
