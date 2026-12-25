@@ -29,8 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ru.kittee.plus.R
 import ru.kittee.plus.data.LegalMeta
 import ru.kittee.plus.data.formatUtc
+import ru.kittee.plus.ui.i18n.tr
 
 /**
  * Оповещение о том, что на инстансе изменились политика конфиденциальности
@@ -50,15 +52,14 @@ fun LegalUpdateDialog(
         },
         title = {
             Text(
-                "Документы обновлены",
+                tr(R.string.legal_update_title),
                 fontWeight = FontWeight.ExtraBold
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Политика конфиденциальности или условия использования были изменены. " +
-                        "Пожалуйста, ознакомьтесь с обновлёнными документами.",
+                    tr(R.string.legal_update_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -78,7 +79,7 @@ fun LegalUpdateDialog(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     doc.title.ifBlank {
-                                        if (doc.id == "privacy") "Политика конфиденциальности" else "Условия использования"
+                                        if (doc.id == "privacy") tr(R.string.legal_doc_privacy) else tr(R.string.legal_doc_terms)
                                     },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold
@@ -86,7 +87,7 @@ fun LegalUpdateDialog(
                                 val updated = formatUtc(doc.updatedAt)
                                 if (updated.isNotBlank()) {
                                     Text(
-                                        "Обновлено: $updated",
+                                        tr(R.string.common_updated_at, updated),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -95,7 +96,7 @@ fun LegalUpdateDialog(
                             Spacer(Modifier.width(8.dp))
                             Icon(
                                 Icons.Rounded.ChevronRight,
-                                contentDescription = "Открыть документ",
+                                contentDescription = tr(R.string.common_open_document),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -106,7 +107,7 @@ fun LegalUpdateDialog(
         },
         confirmButton = {
             TextButton(onClick = onAcknowledge) {
-                Text("Понятно")
+                Text(tr(R.string.legal_update_ack))
             }
         }
     )

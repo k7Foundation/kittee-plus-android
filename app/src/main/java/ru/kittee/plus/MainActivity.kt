@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.kittee.plus.R
 import ru.kittee.plus.ui.components.KitteeTextLogo
 import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.AppViewModelFactory
@@ -44,6 +45,7 @@ import ru.kittee.plus.ui.screens.LegalDocumentScreen
 import ru.kittee.plus.ui.screens.MainScreen
 import ru.kittee.plus.ui.screens.ScopedViewModelStore
 import ru.kittee.plus.ui.screens.VerifyScreen
+import ru.kittee.plus.ui.i18n.tr
 import ru.kittee.plus.ui.theme.KitteePlusTheme
 
 class MainActivity : ComponentActivity() {
@@ -112,7 +114,7 @@ private fun AppRoot(container: AppContainer, app: AppViewModel) {
                 )
             }
         }
-        state.me == null -> SplashScreen("Проверяем сессию…")
+        state.me == null -> SplashScreen(tr(R.string.splash_checking_session))
         state.me?.emailMissing == true -> EmailPromptScreen(app = app, state = state)
         else -> ScopedViewModelStore {
             MainScreen(container = container, app = app, state = state)
@@ -122,7 +124,7 @@ private fun AppRoot(container: AppContainer, app: AppViewModel) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SplashScreen(message: String = "Загружаем Kittee Plus…") {
+private fun SplashScreen(message: String? = null) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -141,7 +143,7 @@ private fun SplashScreen(message: String = "Загружаем Kittee Plus…") 
             LoadingIndicator(modifier = Modifier.size(44.dp))
             Spacer(Modifier.height(12.dp))
             Text(
-                message,
+                message ?: tr(R.string.splash_loading),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp)

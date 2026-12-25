@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Process
 import java.io.File
+import ru.kittee.plus.ui.i18n.AppLocale
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
@@ -122,13 +123,13 @@ object CrashLogger {
         }.toString()
         val time = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
         return buildString {
-            appendLine("Kittee Plus — отчёт о сбое")
-            appendLine("Время: $time")
-            appendLine("Приложение: Kittee Plus ${appVersion(context)}")
-            appendLine("Пакет: ${context.packageName}")
-            appendLine("Устройство: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
-            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-            appendLine("Поток: ${thread.name}")
+            appendLine(AppLocale.get(R.string.crash_report_title))
+            appendLine(AppLocale.get(R.string.crash_report_time, time))
+            appendLine(AppLocale.get(R.string.crash_report_app, appVersion(context)))
+            appendLine(AppLocale.get(R.string.crash_report_package, context.packageName))
+            appendLine(AppLocale.get(R.string.crash_report_device, "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})"))
+            appendLine(AppLocale.get(R.string.crash_report_android, "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"))
+            appendLine(AppLocale.get(R.string.crash_report_thread, thread.name))
             appendLine()
             appendLine(stack)
         }
@@ -137,5 +138,5 @@ object CrashLogger {
     private fun appVersion(context: Context): String = runCatching {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         "${info.versionName ?: "?"} (${info.longVersionCode})"
-    }.getOrDefault("неизвестно")
+    }.getOrDefault(AppLocale.get(R.string.crash_version_unknown))
 }

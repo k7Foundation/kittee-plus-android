@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_title">Kittee Lab</string>
+    <string name="lab_subtitle">Experimental client features. They may be unstable and change without notice.</string>
+    <string name="lab_device_section">Device</string>
+    <string name="lab_ram">RAM</string>
+    <string name="lab_ram_unknown">unknown</string>
+    <string name="lab_ram_gb_int">%1$d GB</string>
+    <string name="lab_ram_gb_decimal">%1$.1f GB</string>
+    <string name="lab_default_3d">3D emoji by default</string>
+    <string name="lab_enabled">on</string>
+    <string name="lab_disabled">off</string>
+    <string name="lab_currently_using">Currently using</string>
+    <string name="lab_3d_title">3D emoji</string>
+    <string name="lab_3d_subtitle">Noto 3D Emoji instead of system Noto Color Emoji</string>
+    <string name="lab_3d_unavailable">Unavailable: this device has 4 GB RAM or less. System Noto Color Emoji stay enabled.</string>
+    <string name="lab_3d_default_on">On devices with 8 GB RAM or more, 3D emoji are enabled by default. You can turn the switch off if emoji render incorrectly.</string>
+    <string name="lab_3d_manual">RAM is above 4 GB — you can enable 3D emoji manually. On 8 GB+ they turn on automatically.</string>
+    <string name="lab_3d_warning">Noto 3D Emoji is a heavy bitmap font (~35 MB). It may use more RAM on low-memory devices.</string>
+    <string name="lab_3d_reset">Reset to default</string>
+    <string name="lab_howto">How to open Lab: tap the profile header in Profile 10 times quickly.</string>
+    <string name="lab_fun_section">Fun settings</string>
+    <string name="lab_fun_hide_strings_title">Turn off all strings</string>
+    <string name="lab_fun_hide_strings_subtitle">Hides all interface text outside Lab. Lab controls stay visible so you can turn it back on.</string>
+</resources>

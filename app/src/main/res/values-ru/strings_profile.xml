@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">Профиль</string>
+    <string name="profile_lab_toast">До Lab ещё %1$d нажатий</string>
+    <string name="profile_avatar_updated">Аватар обновлён</string>
+    <string name="profile_banner_updated">Баннер обновлён</string>
+    <string name="profile_email_not_verified">Почта не подтверждена</string>
+    <string name="profile_role_admin">Администратор</string>
+    <string name="profile_role_bot">Бот</string>
+    <string name="profile_action_name">Имя</string>
+    <string name="profile_action_email">Почта</string>
+    <string name="profile_action_password">Пароль</string>
+    <string name="profile_menu_admin_title">Админ-панель</string>
+    <string name="profile_menu_admin_subtitle">Обзор, пользователи, посты и жалобы</string>
+    <string name="profile_menu_privacy_title">Конфиденциальность</string>
+    <string name="profile_menu_privacy_subtitle">Кто может писать, комментировать и видеть посты</string>
+    <string name="profile_menu_mcp_title">MCP-токены</string>
+    <string name="profile_menu_mcp_subtitle">Доступ для MCP-клиентов и AI-агентов</string>
+    <string name="profile_menu_bots_title">Боты</string>
+    <string name="profile_menu_bots_subtitle">Создание ботов mcp и regular</string>
+    <string name="profile_menu_instances_title">Инстансы</string>
+    <string name="profile_menu_instances_subtitle">Официальный сервер и свои инстансы</string>
+    <string name="profile_menu_legal_title">Документы и лицензия</string>
+    <string name="profile_menu_legal_subtitle">Политика, условия AGPL-3.0</string>
+    <string name="profile_menu_logout_title">Выйти</string>
+    <string name="profile_menu_logout_subtitle">Удалить токен сессии с устройства</string>
+    <string name="profile_display_name_title">Отображаемое имя</string>
+    <string name="profile_display_name_label">Имя (1–64 символа)</string>
+    <string name="profile_display_name_error">Имя должно быть от 1 до 64 символов</string>
+    <string name="profile_name_updated">Имя обновлено</string>
+    <string name="profile_email_dialog_title">Почта</string>
+    <string name="profile_email_label">Email</string>
+    <string name="profile_send_email">Отправить письмо</string>
+    <string name="profile_email_invalid">Введите корректный email</string>
+    <string name="profile_email_sent">Письмо для подтверждения отправлено</string>
+    <string name="profile_change_password_title">Сменить пароль</string>
+    <string name="profile_current_password">Текущий пароль</string>
+    <string name="profile_new_password">Новый пароль (от 8 символов)</string>
+    <string name="profile_current_password_required">Введите текущий пароль</string>
+    <string name="profile_new_password_short">Новый пароль должен быть не короче 8 символов</string>
+    <string name="profile_password_changed">Пароль изменён</string>
+</resources>

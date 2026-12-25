@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_title">Конфиденциальность</string>
+    <string name="privacy_loading">Загружаем настройки…</string>
+    <string name="privacy_intro">Настройки применяются на текущем инстансе и управляют видимостью вашего профиля, постов и личных сообщений.</string>
+    <string name="privacy_saved">Настройки конфиденциальности сохранены</string>
+    <string name="privacy_save">Сохранить настройки</string>
+    <string name="privacy_choose">Выбрать</string>
+    <string name="privacy_field_message_title">Кто может писать первым</string>
+    <string name="privacy_field_message_desc">Личные сообщения от других пользователей</string>
+    <string name="privacy_field_friend_title">Кто может отправлять заявки в друзья</string>
+    <string name="privacy_field_friend_desc">Запросы на добавление в друзья</string>
+    <string name="privacy_field_comment_title">Кто может комментировать</string>
+    <string name="privacy_field_comment_desc">Комментарии к вашим публикациям</string>
+    <string name="privacy_field_view_title">Кто может видеть посты</string>
+    <string name="privacy_field_view_desc">Видимость публикаций в лентах и рекомендациях</string>
+    <string name="privacy_field_profile_title">Тип профиля</string>
+    <string name="privacy_field_profile_desc">Закрытый профиль скрыт от всех, кроме друзей</string>
+    <string name="privacy_val_all">Все</string>
+    <string name="privacy_val_request">Запрос</string>
+    <string name="privacy_val_nobody">Никто</string>
+    <string name="privacy_val_friends">Друзья</string>
+    <string name="privacy_val_friends_of_friends">Друзья друзей</string>
+    <string name="privacy_val_public">Открытый</string>
+    <string name="privacy_val_private">Закрытый</string>
+
+    <string name="token_copied">Токен скопирован</string>
+    <string name="token_copy">Скопировать</string>
+    <string name="token_close">Закрыть</string>
+
+    <string name="mcp_title">MCP-токены</string>
+    <string name="settings_refresh_list">Обновить список</string>
+    <string name="mcp_intro">MCP-токен даёт доступ к вашему аккаунту из MCP-клиентов и AI-агентов (KITTEEPLUS_TOKEN). Токен показывается только один раз после создания.</string>
+    <string name="mcp_create">Создать токен</string>
+    <string name="mcp_loading">Загружаем токены…</string>
+    <string name="mcp_empty_title">MCP-токенов пока нет</string>
+    <string name="mcp_empty_subtitle">Создайте токен, чтобы использовать Kittee Plus в AI-инструментах</string>
+    <string name="mcp_unnamed">Без имени</string>
+    <string name="mcp_revoked">отозван</string>
+    <string name="mcp_id_created">ID %1$d · создан %2$s</string>
+    <string name="mcp_used">Использован: %1$s</string>
+    <string name="mcp_revoke_token">Отозвать токен</string>
+    <string name="mcp_new_title">Новый MCP-токен</string>
+    <string name="mcp_name_label">Название (например, «Мой iPhone»)</string>
+    <string name="mcp_name_required">Введите название токена</string>
+    <string name="common_create">Создать</string>
+    <string name="mcp_created_title">MCP-токен создан</string>
+    <string name="mcp_created_note">Скопируйте токен сейчас — сервер больше не покажет его. Используйте его как KITTEEPLUS_TOKEN.</string>
+    <string name="mcp_revoke_title">Отозвать токен?</string>
+    <string name="mcp_revoke_body">После отзыва запросы с этим токеном будут получать 401. Действие необратимо.</string>
+    <string name="mcp_revoked_toast">Токен отозван</string>
+    <string name="common_revoke">Отозвать</string>
+
+    <string name="bots_title">Боты</string>
+    <string name="bots_intro">Бот — отдельный аккаунт без почты и пароля. Он работает как обычный пользователь: постит, лайкает, комментирует и общается в чатах. Токен бота показывается один раз.</string>
+    <string name="bots_create">Создать бота</string>
+    <string name="bots_loading">Загружаем ботов…</string>
+    <string name="bots_empty_title">Ботов пока нет</string>
+    <string name="bots_empty_subtitle">Создайте MCP-бота или regular-бота для автоматизации</string>
+    <string name="bots_item_meta">%1$s · вид: %2$s · создан %3$s</string>
+    <string name="bots_revoke_token">Отозвать токен бота</string>
+    <string name="bots_new_title">Новый бот</string>
+    <string name="bots_display_name">Отображаемое имя (необязательно)</string>
+    <string name="bots_username_label">Username (@my_helper_bot)</string>
+    <string name="bots_kind_mcp">MCP</string>
+    <string name="bots_kind_regular">Обычный</string>
+    <string name="bots_username_invalid">Username: 3–32 символа, только латиница, цифры и _</string>
+    <string name="bots_created_title">Бот %1$s</string>
+    <string name="bots_created_fallback">создан</string>
+    <string name="bots_created_note">Токен бота показывается один раз. Он является единственным способом входа для бота. Сохраните его сейчас.</string>
+    <string name="bots_revoke_title">Отозвать токен бота?</string>
+    <string name="bots_revoke_body">Бот %1$s потеряет доступ к аккаунту.</string>
+    <string name="bots_revoked_toast">Токен бота отозван</string>
+
+    <string name="legal_title">Документы и лицензия</string>
+    <string name="legal_loading_docs">Загружаем документы…</string>
+    <string name="legal_policy_short">Политика</string>
+    <string name="legal_terms_short">Условия</string>
+    <string name="legal_server_docs">Правовые документы инстанса</string>
+    <string name="legal_client_license">Лицензия клиента</string>
+    <string name="legal_license_body">Kittee Plus для Android распространяется под GNU Affero General Public License v3.0 (AGPL-3.0-or-later). Исходный код доступен в репозитории проекта.</string>
+    <string name="legal_document_fallback">Документ</string>
+    <string name="legal_refresh_document">Обновить документ</string>
+    <string name="legal_loading_doc">Загружаем документ…</string>
+</resources>

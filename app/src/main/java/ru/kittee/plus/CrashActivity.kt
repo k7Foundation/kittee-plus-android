@@ -51,6 +51,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ru.kittee.plus.ui.i18n.AppLocale
+import ru.kittee.plus.ui.i18n.tr
 import ru.kittee.plus.ui.theme.KitteePlusTheme
 import java.io.File
 
@@ -71,7 +73,7 @@ class CrashActivity : ComponentActivity() {
             .orEmpty()
         val summary = intent.getStringExtra(EXTRA_SUMMARY)
             ?.takeIf { it.isNotBlank() }
-            ?: "Неизвестная ошибка"
+            ?: AppLocale.get(R.string.crash_unknown_error)
 
         setContent {
             KitteePlusTheme {
@@ -105,17 +107,17 @@ class CrashActivity : ComponentActivity() {
     private fun shareReport(report: String) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Kittee Plus — отчёт о сбое")
+            putExtra(Intent.EXTRA_SUBJECT, AppLocale.get(R.string.crash_report_title))
             putExtra(Intent.EXTRA_TEXT, report)
         }
-        runCatching { startActivity(Intent.createChooser(send, "Отправить отчёт о сбое")) }
+        runCatching { startActivity(Intent.createChooser(send, AppLocale.get(R.string.crash_share_chooser))) }
     }
 
     private fun copyReport(report: String) {
         runCatching {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("Kittee Plus — отчёт о сбое", report))
-            Toast.makeText(this, "Отчёт скопирован", Toast.LENGTH_SHORT).show()
+            clipboard.setPrimaryClip(ClipData.newPlainText(AppLocale.get(R.string.crash_report_title), report))
+            Toast.makeText(this, AppLocale.get(R.string.crash_report_copied), Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -145,7 +147,7 @@ private fun CrashScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onClose) { Text("Закрыть") }
+                TextButton(onClick = onClose) { Text(tr(R.string.common_close)) }
             }
         }
     ) { innerPadding ->
@@ -174,14 +176,14 @@ private fun CrashScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Приложение остановилось",
+                text = tr(R.string.crash_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Произошла непредвиденная ошибка. Отчёт сохранён на устройстве — его можно отправить разработчикам, чтобы быстрее починить проблему.",
+                text = tr(R.string.crash_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -207,7 +209,7 @@ private fun CrashScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = report.ifBlank { "Стектрейс недоступен" },
+                    text = report.ifBlank { tr(R.string.crash_stack_unavailable) },
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
@@ -221,7 +223,7 @@ private fun CrashScreen(
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Перезапустить")
+                Text(tr(R.string.crash_restart))
             }
             Spacer(Modifier.height(8.dp))
             FilledTonalButton(
@@ -231,7 +233,7 @@ private fun CrashScreen(
             ) {
                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Отправить отчёт")
+                Text(tr(R.string.crash_share))
             }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
@@ -241,7 +243,7 @@ private fun CrashScreen(
             ) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Скопировать ошибку")
+                Text(tr(R.string.crash_copy))
             }
         }
     }

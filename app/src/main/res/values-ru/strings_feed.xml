@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_title">Лента</string>
+    <string name="feed_refresh">Обновить ленту</string>
+    <string name="feed_mode_for_you">Лента</string>
+    <string name="feed_mode_public">Публичная</string>
+    <string name="feed_mode_recommendations">Рекомендации</string>
+    <string name="feed_loading">Загружаем ленту…</string>
+    <string name="feed_error_loading">Ошибка загрузки</string>
+    <string name="feed_empty_title">Здесь пока тихо</string>
+    <string name="feed_empty_recommendations">Рекомендации появятся, когда будет больше публикаций</string>
+    <string name="feed_empty_public">Публичных публикаций пока нет — будьте первым!</string>
+    <string name="feed_empty_following">Подпишитесь на других или напишите первый пост</string>
+    <string name="feed_load_more">Загрузить ещё</string>
+    <string name="feed_delete_title">Удалить публикацию?</string>
+    <string name="feed_delete_body">Публикация, комментарии, лайки и изображения будут удалены безвозвратно.</string>
+    <string name="feed_new_post_title">Новая публикация</string>
+    <string name="feed_new_post_subtitle">Публикация создаётся из мобильного клиента Kittee Plus</string>
+    <string name="feed_post_hint">Что нового?</string>
+    <string name="comments_title">Комментарии</string>
+    <string name="comments_hint">Ваш комментарий…</string>
+    <string name="comments_send">Отправить комментарий</string>
+    <string name="comments_loading">Загружаем комментарии…</string>
+    <string name="comments_empty_title">Комментариев пока нет</string>
+    <string name="comments_empty_subtitle">Будьте первым, кто ответит на публикацию</string>
+    <string name="comments_delete">Удалить комментарий</string>
+    <string name="profile_on_kittee_since">На Kittee с %1$s</string>
+    <string name="profile_migrated">Аккаунт был мигрирован из Kittee Videos</string>
+    <string name="profile_posts">Публикации</string>
+    <string name="profile_followers">Подписчики</string>
+    <string name="profile_following">Подписки</string>
+    <string name="profile_no_posts_title">Публикаций пока нет</string>
+    <string name="profile_no_posts_subtitle">Здесь появятся посты @%1$s</string>
+    <string name="profile_loading">Загружаем профиль…</string>
+</resources>

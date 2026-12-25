@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.kittee.plus.AppContainer
+import ru.kittee.plus.R
 import ru.kittee.plus.data.ApiException
 import ru.kittee.plus.data.AppInstance
 import ru.kittee.plus.data.InstanceConfig
@@ -25,6 +26,7 @@ import ru.kittee.plus.data.LegalPrefs
 import ru.kittee.plus.data.OFFICIAL_INSTANCE_ID
 import ru.kittee.plus.data.UserDto
 import ru.kittee.plus.data.userMessage
+import ru.kittee.plus.ui.i18n.AppLocale
 
 data class AppUiState(
     val initializing: Boolean = true,
@@ -214,7 +216,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         it.copy(
                             token = null,
                             me = null,
-                            authError = if (e.status == 401) "Сессия истекла — войдите снова." else e.userMessage()
+                            authError = if (e.status == 401) AppLocale.get(R.string.app_session_expired) else e.userMessage()
                         )
                     }
                 } catch (e: Exception) {
@@ -281,7 +283,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             it.copy(
                                 token = null,
                                 me = null,
-                                authError = if (e.status == 401) "Сессия истекла — войдите снова." else e.userMessage()
+                                authError = if (e.status == 401) AppLocale.get(R.string.app_session_expired) else e.userMessage()
                             )
                         }
                     } catch (e: Exception) {
@@ -301,7 +303,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         try {
             val response = api.login(identifier, password)
             if (response.token.isBlank()) {
-                throw ApiException(0, "Сервер не выдал токен сессии", null)
+                throw ApiException(0, AppLocale.get(R.string.app_server_no_token), null)
             }
             repo.saveToken(response.token)
             val me = try {
@@ -343,9 +345,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         verifyLoading = false,
                         verifyError = null,
                         verifyInfo = if (requestedAt != null) {
-                            "Письмо для подтверждения отправлено на $emailGuess"
+                            AppLocale.get(R.string.app_verify_sent_to, emailGuess)
                         } else {
-                            "Подтвердите почту, чтобы войти в аккаунт"
+                            AppLocale.get(R.string.app_verify_needed)
                         }
                     )
                 }
@@ -362,7 +364,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             _state.update { it.copy(authLoading = true, authError = null, authInfo = null) }
             try {
                 api.register(email.trim(), login.trim(), password)
-                _state.update { it.copy(authInfo = "Аккаунт создан! Выполняем вход…") }
+                _state.update { it.copy(authInfo = AppLocale.get(R.string.app_account_created)) }
                 performLogin(login.trim(), password)
             } catch (e: Exception) {
                 _state.update { it.copy(authLoading = false, authError = e.userMessage()) }
@@ -380,7 +382,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         verifyLoading = false,
                         verifyEmail = email.trim(),
                         verifyRequestedAt = java.time.Instant.now().toString(),
-                        verifyInfo = "Письмо отправлено повторно. Проверьте почту."
+                        verifyInfo = AppLocale.get(R.string.app_verify_resent)
                     )
                 }
             } catch (e: Exception) {
@@ -400,7 +402,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             verifyLoading = false,
                             verifyEmail = email.trim(),
                             verifyRequestedAt = result.verificationRequestedAt,
-                            verifyInfo = "Почта ещё не подтверждена. Письмо отправлено повторно."
+                            verifyInfo = AppLocale.get(R.string.app_verify_not_confirmed)
                         )
                     }
                 } else {
@@ -410,7 +412,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                             it.copy(
                                 verifyLoading = false,
                                 verifyError = null,
-                                verifyInfo = "Почта подтверждена! Выполняем вход…"
+                                verifyInfo = AppLocale.get(R.string.app_email_confirmed_signing_in)
                             )
                         }
                         performLogin(creds.first, creds.second)
@@ -422,7 +424,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                                 verifyRequestedAt = null,
                                 verifyError = null,
                                 verifyInfo = null,
-                                authInfo = "Почта подтверждена — войдите в аккаунт."
+                                authInfo = AppLocale.get(R.string.app_email_confirmed_sign_in)
                             )
                         }
                     }
@@ -463,13 +465,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                                 verifyEmail = null,
                                 verifyRequestedAt = null,
                                 verifyInfo = null,
-                                authInfo = "Почта подтверждена."
+                                authInfo = AppLocale.get(R.string.app_email_confirmed)
                             )
                         }
                     }
                     creds != null -> {
                         _state.update {
-                            it.copy(verifyInfo = "Почта подтверждена! Выполняем вход…")
+                            it.copy(verifyInfo = AppLocale.get(R.string.app_email_confirmed_signing_in))
                         }
                         performLogin(creds.first, creds.second)
                     }
@@ -481,7 +483,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                                 verifyRequestedAt = null,
                                 verifyError = null,
                                 verifyInfo = null,
-                                authInfo = "Почта подтверждена — войдите в аккаунт."
+                                authInfo = AppLocale.get(R.string.app_email_confirmed_sign_in)
                             )
                         }
                     }
@@ -502,7 +504,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     it.copy(
                         emailSaving = false,
                         emailError = null,
-                        authInfo = "Письмо для подтверждения отправлено на ${email.trim()}",
+                        authInfo = AppLocale.get(R.string.app_verify_sent_to, email.trim()),
                         me = it.me?.copy(
                             email = email.trim(),
                             emailMissing = false,
@@ -586,7 +588,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 verifyRequestedAt = null,
                 verifyError = null,
                 verifyInfo = null,
-                authError = "Сессия истекла — войдите снова.",
+                authError = AppLocale.get(R.string.app_session_expired),
                 authInfo = null,
                 legalUpdates = emptyList()
             )

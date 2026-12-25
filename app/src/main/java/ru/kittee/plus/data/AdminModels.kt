@@ -8,6 +8,8 @@ package ru.kittee.plus.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import ru.kittee.plus.R
+import ru.kittee.plus.ui.i18n.AppLocale
 
 /** Ответ `GET /api/v1/admin/overview`. */
 @Serializable
@@ -52,6 +54,9 @@ data class AdminUser(
     val verifica: Boolean = false,
     @SerialName("maxed_verifica") val maxVerified: Boolean = false,
     @SerialName("kittee_account") val kitteeAccount: Boolean = false,
+    @SerialName("is_muted") val isMuted: Boolean = false,
+    @SerialName("muted_until") val mutedUntil: String? = null,
+    @SerialName("muted_reason") val mutedReason: String? = null,
     val posts: Long = 0,
     val followers: Long = 0,
     val following: Long = 0
@@ -83,7 +88,10 @@ data class AdminPost(
     @SerialName("ai_generated") val aiGenerated: Boolean = false,
     val likes: Long = 0,
     val comments: Long = 0,
-    val images: Long = 0
+    val images: Long = 0,
+    val hidden: Boolean = false,
+    @SerialName("hidden_reason") val hiddenReason: String? = null,
+    @SerialName("hidden_at") val hiddenAt: String? = null
 ) {
     fun authorHandle(): String = if (authorLogin.isBlank()) "@unknown" else "@$authorLogin"
     fun authorDisplay(): String = authorName?.ifBlank { null } ?: authorHandle()
@@ -125,18 +133,18 @@ data class AdminReportsPage(
 
 /** Человекочитаемые названия статусов жалоб. */
 fun adminReportStatusLabel(status: String): String = when (status) {
-    "open" -> "Открыта"
-    "reviewed" -> "Просмотрена"
-    "dismissed" -> "Отклонена"
-    "actioned" -> "Обработана"
+    "open" -> AppLocale.get(R.string.admin_report_status_open)
+    "reviewed" -> AppLocale.get(R.string.admin_report_status_reviewed)
+    "dismissed" -> AppLocale.get(R.string.admin_report_status_dismissed)
+    "actioned" -> AppLocale.get(R.string.admin_report_status_actioned)
     else -> status
 }
 
 /** Человекочитаемые названия типов целей жалоб. */
 fun adminTargetTypeLabel(type: String): String = when (type) {
-    "post" -> "Публикация"
-    "comment" -> "Комментарий"
-    "user" -> "Пользователь"
-    "message" -> "Сообщение"
+    "post" -> AppLocale.get(R.string.admin_target_post)
+    "comment" -> AppLocale.get(R.string.admin_target_comment)
+    "user" -> AppLocale.get(R.string.admin_target_user)
+    "message" -> AppLocale.get(R.string.admin_target_message)
     else -> type
 }

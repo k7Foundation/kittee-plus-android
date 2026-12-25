@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_save">Save</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_refresh">Refresh</string>
+    <string name="common_close">Close</string>
+    <string name="common_error">Error</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_loading">Loading…</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_open_document">Open document</string>
+    <string name="common_selected_image">Selected image</string>
+    <string name="common_remove_image">Remove image</string>
+    <string name="common_max_images">You can attach up to 4 images</string>
+    <string name="common_attach_images">Attach images (%1$d/4)</string>
+    <string name="common_publishing_upload">Uploading and posting…</string>
+    <string name="common_publishing">Posting…</string>
+    <string name="common_publish">Publish</string>
+    <string name="common_updated_at">Updated: %1$s</string>
+    <string name="common_user_fallback">User</string>
+    <string name="common_someone">Someone</string>
+    <string name="common_chat_title">Chat #%1$d</string>
+    <string name="common_group">group</string>
+    <string name="common_official">official</string>
+    <string name="common_refresh_profile">Refresh profile</string>
+    <string name="common_send">Send</string>
+</resources>

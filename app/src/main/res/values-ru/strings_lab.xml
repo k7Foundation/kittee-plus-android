@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_title">Kittee Lab</string>
+    <string name="lab_subtitle">Экспериментальные функции клиента. Они могут работать нестабильно и меняться без предупреждения.</string>
+    <string name="lab_device_section">Устройство</string>
+    <string name="lab_ram">Оперативная память</string>
+    <string name="lab_ram_unknown">неизвестно</string>
+    <string name="lab_ram_gb_int">%1$d ГБ</string>
+    <string name="lab_ram_gb_decimal">%1$.1f ГБ</string>
+    <string name="lab_default_3d">3D-эмодзи по умолчанию</string>
+    <string name="lab_enabled">включены</string>
+    <string name="lab_disabled">выключены</string>
+    <string name="lab_currently_using">Сейчас используются</string>
+    <string name="lab_3d_title">3D-эмодзи</string>
+    <string name="lab_3d_subtitle">Noto 3D Emoji вместо системных Noto Color Emoji</string>
+    <string name="lab_3d_unavailable">Недоступно: на устройстве 4 ГБ ОЗУ или меньше. Остаются системные Noto Color Emoji.</string>
+    <string name="lab_3d_default_on">На устройствах с 8 ГБ ОЗУ и больше 3D-эмодзи включены по умолчанию. Переключатель можно выключить, если эмодзи отображаются некорректно.</string>
+    <string name="lab_3d_manual">ОЗУ больше 4 ГБ — 3D-эмодзи можно включить вручную. На 8 ГБ+ они включаются автоматически.</string>
+    <string name="lab_3d_warning">Noto 3D Emoji — тяжёлый bitmap-шрифт (~35 МБ). На устройствах с небольшим объёмом памяти он может расходовать больше ОЗУ.</string>
+    <string name="lab_3d_reset">Сбросить к значению по умолчанию</string>
+    <string name="lab_howto">Как открыть Lab: 10 быстрых нажатий на шапку профиля в разделе «Профиль».</string>
+    <string name="lab_fun_section">Забавные настройки</string>
+    <string name="lab_fun_hide_strings_title">Выключить все стринги</string>
+    <string name="lab_fun_hide_strings_subtitle">Скрывает весь текст интерфейса вне Lab. Элементы управления Lab остаются видимыми, чтобы настройку можно было вернуть.</string>
+</resources>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">Profile</string>
+    <string name="profile_lab_toast">%1$d taps to Lab</string>
+    <string name="profile_avatar_updated">Avatar updated</string>
+    <string name="profile_banner_updated">Banner updated</string>
+    <string name="profile_email_not_verified">Email not verified</string>
+    <string name="profile_role_admin">Administrator</string>
+    <string name="profile_role_bot">Bot</string>
+    <string name="profile_action_name">Name</string>
+    <string name="profile_action_email">Email</string>
+    <string name="profile_action_password">Password</string>
+    <string name="profile_menu_admin_title">Admin panel</string>
+    <string name="profile_menu_admin_subtitle">Overview, users, posts and reports</string>
+    <string name="profile_menu_privacy_title">Privacy</string>
+    <string name="profile_menu_privacy_subtitle">Who can message, comment and see posts</string>
+    <string name="profile_menu_mcp_title">MCP tokens</string>
+    <string name="profile_menu_mcp_subtitle">Access for MCP clients and AI agents</string>
+    <string name="profile_menu_bots_title">Bots</string>
+    <string name="profile_menu_bots_subtitle">Create mcp and regular bots</string>
+    <string name="profile_menu_instances_title">Instances</string>
+    <string name="profile_menu_instances_subtitle">Official server and custom instances</string>
+    <string name="profile_menu_legal_title">Documents and license</string>
+    <string name="profile_menu_legal_subtitle">Policy, terms, AGPL-3.0</string>
+    <string name="profile_menu_logout_title">Log out</string>
+    <string name="profile_menu_logout_subtitle">Remove the session token from this device</string>
+    <string name="profile_display_name_title">Display name</string>
+    <string name="profile_display_name_label">Name (1–64 characters)</string>
+    <string name="profile_display_name_error">Name must be 1 to 64 characters</string>
+    <string name="profile_name_updated">Name updated</string>
+    <string name="profile_email_dialog_title">Email</string>
+    <string name="profile_email_label">Email</string>
+    <string name="profile_send_email">Send email</string>
+    <string name="profile_email_invalid">Enter a valid email</string>
+    <string name="profile_email_sent">Verification email sent</string>
+    <string name="profile_change_password_title">Change password</string>
+    <string name="profile_current_password">Current password</string>
+    <string name="profile_new_password">New password (at least 8 characters)</string>
+    <string name="profile_current_password_required">Enter your current password</string>
+    <string name="profile_new_password_short">New password must be at least 8 characters</string>
+    <string name="profile_password_changed">Password changed</string>
+</resources>

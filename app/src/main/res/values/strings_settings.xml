@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_loading">Loading settings…</string>
+    <string name="privacy_intro">Settings apply to the current instance and control the visibility of your profile, posts and direct messages.</string>
+    <string name="privacy_saved">Privacy settings saved</string>
+    <string name="privacy_save">Save settings</string>
+    <string name="privacy_choose">Choose</string>
+    <string name="privacy_field_message_title">Who can message first</string>
+    <string name="privacy_field_message_desc">Direct messages from other users</string>
+    <string name="privacy_field_friend_title">Who can send friend requests</string>
+    <string name="privacy_field_friend_desc">Friend requests</string>
+    <string name="privacy_field_comment_title">Who can comment</string>
+    <string name="privacy_field_comment_desc">Comments on your posts</string>
+    <string name="privacy_field_view_title">Who can see posts</string>
+    <string name="privacy_field_view_desc">Visibility of posts in feeds and recommendations</string>
+    <string name="privacy_field_profile_title">Profile type</string>
+    <string name="privacy_field_profile_desc">A private profile is hidden from everyone except friends</string>
+    <string name="privacy_val_all">Everyone</string>
+    <string name="privacy_val_request">Request</string>
+    <string name="privacy_val_nobody">Nobody</string>
+    <string name="privacy_val_friends">Friends</string>
+    <string name="privacy_val_friends_of_friends">Friends of friends</string>
+    <string name="privacy_val_public">Public</string>
+    <string name="privacy_val_private">Private</string>
+
+    <string name="token_copied">Token copied</string>
+    <string name="token_copy">Copy</string>
+    <string name="token_close">Close</string>
+
+    <string name="mcp_title">MCP tokens</string>
+    <string name="settings_refresh_list">Refresh list</string>
+    <string name="mcp_intro">An MCP token gives access to your account from MCP clients and AI agents (KITTEEPLUS_TOKEN). The token is shown only once after creation.</string>
+    <string name="mcp_create">Create token</string>
+    <string name="mcp_loading">Loading tokens…</string>
+    <string name="mcp_empty_title">No MCP tokens yet</string>
+    <string name="mcp_empty_subtitle">Create a token to use Kittee Plus in AI tools</string>
+    <string name="mcp_unnamed">Unnamed</string>
+    <string name="mcp_revoked">revoked</string>
+    <string name="mcp_id_created">ID %1$d · created %2$s</string>
+    <string name="mcp_used">Used: %1$s</string>
+    <string name="mcp_revoke_token">Revoke token</string>
+    <string name="mcp_new_title">New MCP token</string>
+    <string name="mcp_name_label">Name (e.g. "My iPhone")</string>
+    <string name="mcp_name_required">Enter a token name</string>
+    <string name="common_create">Create</string>
+    <string name="mcp_created_title">MCP token created</string>
+    <string name="mcp_created_note">Copy the token now — the server will not show it again. Use it as KITTEEPLUS_TOKEN.</string>
+    <string name="mcp_revoke_title">Revoke token?</string>
+    <string name="mcp_revoke_body">After revocation, requests with this token will receive 401. This action cannot be undone.</string>
+    <string name="mcp_revoked_toast">Token revoked</string>
+    <string name="common_revoke">Revoke</string>
+
+    <string name="bots_title">Bots</string>
+    <string name="bots_intro">A bot is a separate account without an email or password. It works like a regular user: posts, likes, comments and chats. The bot token is shown once.</string>
+    <string name="bots_create">Create bot</string>
+    <string name="bots_loading">Loading bots…</string>
+    <string name="bots_empty_title">No bots yet</string>
+    <string name="bots_empty_subtitle">Create an MCP bot or a regular bot for automation</string>
+    <string name="bots_item_meta">%1$s · kind: %2$s · created %3$s</string>
+    <string name="bots_revoke_token">Revoke bot token</string>
+    <string name="bots_new_title">New bot</string>
+    <string name="bots_display_name">Display name (optional)</string>
+    <string name="bots_username_label">Username (@my_helper_bot)</string>
+    <string name="bots_kind_mcp">MCP</string>
+    <string name="bots_kind_regular">Regular</string>
+    <string name="bots_username_invalid">Username: 3–32 characters, Latin letters, digits and _ only</string>
+    <string name="bots_created_title">Bot %1$s</string>
+    <string name="bots_created_fallback">created</string>
+    <string name="bots_created_note">The bot token is shown once. It is the only way for the bot to sign in. Save it now.</string>
+    <string name="bots_revoke_title">Revoke bot token?</string>
+    <string name="bots_revoke_body">Bot %1$s will lose access to the account.</string>
+    <string name="bots_revoked_toast">Bot token revoked</string>
+
+    <string name="legal_title">Documents and license</string>
+    <string name="legal_loading_docs">Loading documents…</string>
+    <string name="legal_policy_short">Privacy</string>
+    <string name="legal_terms_short">Terms</string>
+    <string name="legal_server_docs">Instance legal documents</string>
+    <string name="legal_client_license">Client license</string>
+    <string name="legal_license_body">Kittee Plus for Android is distributed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later). The source code is available in the project repository.</string>
+    <string name="legal_document_fallback">Document</string>
+    <string name="legal_refresh_document">Refresh document</string>
+    <string name="legal_loading_doc">Loading document…</string>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_title">Feed</string>
+    <string name="feed_refresh">Refresh feed</string>
+    <string name="feed_mode_for_you">Feed</string>
+    <string name="feed_mode_public">Public</string>
+    <string name="feed_mode_recommendations">Recommended</string>
+    <string name="feed_loading">Loading feed…</string>
+    <string name="feed_error_loading">Failed to load</string>
+    <string name="feed_empty_title">It\'s quiet here for now</string>
+    <string name="feed_empty_recommendations">Recommendations will appear when there are more posts</string>
+    <string name="feed_empty_public">No public posts yet — be the first!</string>
+    <string name="feed_empty_following">Follow others or write the first post</string>
+    <string name="feed_load_more">Load more</string>
+    <string name="feed_delete_title">Delete post?</string>
+    <string name="feed_delete_body">The post, comments, likes and images will be permanently deleted.</string>
+    <string name="feed_new_post_title">New post</string>
+    <string name="feed_new_post_subtitle">Posted from the Kittee Plus mobile client</string>
+    <string name="feed_post_hint">What\'s new?</string>
+    <string name="comments_title">Comments</string>
+    <string name="comments_hint">Your comment…</string>
+    <string name="comments_send">Send comment</string>
+    <string name="comments_loading">Loading comments…</string>
+    <string name="comments_empty_title">No comments yet</string>
+    <string name="comments_empty_subtitle">Be the first to respond to the post</string>
+    <string name="comments_delete">Delete comment</string>
+    <string name="profile_on_kittee_since">On Kittee since %1$s</string>
+    <string name="profile_migrated">Account was migrated from Kittee Videos</string>
+    <string name="profile_posts">Posts</string>
+    <string name="profile_followers">Followers</string>
+    <string name="profile_following">Following</string>
+    <string name="profile_no_posts_title">No posts yet</string>
+    <string name="profile_no_posts_subtitle">Posts by @%1$s will appear here</string>
+    <string name="profile_loading">Loading profile…</string>
+</resources>

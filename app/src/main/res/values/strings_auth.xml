@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_instance_label">Instance: %1$s</string>
+    <string name="auth_client_label">%1$s client</string>
+    <string name="auth_login_tab">Sign in</string>
+    <string name="auth_register_tab">Sign up</string>
+    <string name="auth_registration_disabled">Registration is disabled on this instance</string>
+    <string name="auth_terms_notice">Read the terms of use before creating an account</string>
+    <string name="auth_login_label">Login or email</string>
+    <string name="auth_login_hint">Login (3–32 characters, a-z, 0-9, _)</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_password_hint">Password (at least 8 characters)</string>
+    <string name="auth_show_password">Show password</string>
+    <string name="auth_hide_password">Hide password</string>
+    <string name="auth_config_load_error">Failed to load the instance config: %1$s</string>
+    <string name="auth_email_invalid">Enter a valid email</string>
+    <string name="auth_login_invalid">Login: 3–32 characters, Latin letters, digits and _ only</string>
+    <string name="auth_password_too_short">Password must be at least 8 characters</string>
+    <string name="auth_enter_login_or_email">Enter your login or email</string>
+    <string name="auth_enter_password">Enter your password</string>
+    <string name="auth_create_account">Create account</string>
+    <string name="auth_sign_in">Sign in</string>
+    <string name="auth_privacy">Privacy</string>
+    <string name="auth_terms">Terms of use</string>
+    <string name="verify_title">Verify your email</string>
+    <string name="verify_body">We sent an email with a verification link. Open the link on your phone — the app will verify your email automatically (kitteeplus://verify?token=…). Or open the link in a browser and come back here.</string>
+    <string name="verify_account_email">Account email</string>
+    <string name="verify_last_requested">Last email requested: %1$s</string>
+    <string name="verify_resend">Send email again</string>
+    <string name="verify_confirmed_button">I have verified my email</string>
+    <string name="verify_back_to_login">Back to sign in</string>
+    <string name="email_prompt_title">Add your email</string>
+    <string name="email_prompt_body">Account @%1$s has no email. Add one to receive notifications and recover access.</string>
+    <string name="email_save_and_send">Save and send email</string>
+    <string name="email_logout">Log out of account</string>
+    <string name="instances_manager_title">Instance manager</string>
+    <string name="instances_manager_subtitle">The official Kittee Plus instance is connected by default. Custom instances are verified automatically.</string>
+    <string name="instances_title">Instances</string>
+    <string name="instances_toast_selected">Instance: %1$s</string>
+    <string name="instances_config_load_error">Failed to load the instance config: %1$s</string>
+    <string name="instances_hide_form">Hide form</string>
+    <string name="instances_add_custom">Add custom instance</string>
+    <string name="instances_name_label">Name (optional)</string>
+    <string name="instances_url_label">Instance URL (https://…)</string>
+    <string name="instances_added">Instance added</string>
+    <string name="instances_check_and_add">Verify and add</string>
+    <string name="instances_official">official</string>
+    <string name="instances_remove">Remove instance</string>
+</resources>

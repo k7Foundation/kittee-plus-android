@@ -65,9 +65,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import ru.kittee.plus.R
 import ru.kittee.plus.data.MediaUrl
 import ru.kittee.plus.data.PostDto
 import ru.kittee.plus.data.formatUtc
+import ru.kittee.plus.ui.i18n.tr
 
 /**
  * Аватар пользователя: реальная картинка с инстанса (относительные пути вроде
@@ -127,7 +129,7 @@ fun KitteeBadges(
             val resolved = MediaUrl.resolve(url) ?: return@forEach
             AsyncImage(
                 model = resolved,
-                contentDescription = "Значок профиля",
+                contentDescription = tr(R.string.common_badge),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(size)
             )
@@ -165,7 +167,7 @@ fun ProfileHeader(
             if (resolvedBanner != null) {
                 AsyncImage(
                     model = resolvedBanner,
-                    contentDescription = "Баннер профиля",
+                    contentDescription = tr(R.string.common_banner),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -190,7 +192,7 @@ fun ProfileHeader(
                     if (bannerBusy) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
-                        Icon(Icons.Rounded.PhotoCamera, contentDescription = "Изменить баннер")
+                        Icon(Icons.Rounded.PhotoCamera, contentDescription = tr(R.string.common_change_banner))
                     }
                 }
             }
@@ -231,7 +233,7 @@ fun ProfileHeader(
                         } else {
                             Icon(
                                 Icons.Rounded.PhotoCamera,
-                                contentDescription = "Изменить аватар",
+                                contentDescription = tr(R.string.common_change_avatar),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -244,7 +246,7 @@ fun ProfileHeader(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun KitteeLoading(message: String = "Загрузка…", modifier: Modifier = Modifier) {
+fun KitteeLoading(message: String? = null, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -255,7 +257,7 @@ fun KitteeLoading(message: String = "Загрузка…", modifier: Modifier = 
         LoadingIndicator(modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
         Text(
-            text = message,
+            text = message ?: tr(R.string.common_loading),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -329,7 +331,7 @@ fun KitteeError(
             Button(onClick = onRetry) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Повторить")
+                Text(tr(R.string.common_retry))
             }
         }
     }
@@ -474,7 +476,7 @@ fun PostCard(
                     IconButton(onClick = onDelete) {
                         Icon(
                             Icons.Rounded.Delete,
-                            contentDescription = "Удалить публикацию",
+                            contentDescription = tr(R.string.common_delete_post),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -495,7 +497,7 @@ fun PostCard(
                 if (images.size == 1) {
                     AsyncImage(
                         model = images.first(),
-                        contentDescription = "Изображение публикации",
+                        contentDescription = tr(R.string.common_post_image),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -509,7 +511,7 @@ fun PostCard(
                         items(images.size) { index ->
                             AsyncImage(
                                 model = images[index],
-                                contentDescription = "Изображение публикации",
+                                contentDescription = tr(R.string.common_post_image),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(200.dp)
@@ -525,7 +527,7 @@ fun PostCard(
                 FilledTonalIconButton(onClick = onLike) {
                     Icon(
                         imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (liked) "Убрать лайк" else "Нравится",
+                        contentDescription = tr(if (liked) R.string.common_unlike else R.string.common_like),
                         tint = likeTint
                     )
                 }
@@ -539,7 +541,7 @@ fun PostCard(
                 FilledTonalIconButton(onClick = onComments) {
                     Icon(
                         Icons.Rounded.ChatBubbleOutline,
-                        contentDescription = "Комментарии",
+                        contentDescription = tr(R.string.common_comments),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }

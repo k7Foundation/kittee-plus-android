@@ -48,6 +48,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ru.kittee.plus.AppContainer
+import ru.kittee.plus.R
 import ru.kittee.plus.data.ChatDto
 import ru.kittee.plus.data.PostDto
 import ru.kittee.plus.ui.AppUiState
@@ -58,6 +59,7 @@ import ru.kittee.plus.ui.FeedViewModel
 import ru.kittee.plus.ui.FeedViewModelFactory
 import ru.kittee.plus.ui.NotificationsViewModel
 import ru.kittee.plus.ui.NotificationsViewModelFactory
+import ru.kittee.plus.ui.i18n.tr
 
 /** Даёт экранам авторизованной части собственный ViewModelStore, который очищается при выходе. */
 @Composable
@@ -273,10 +275,10 @@ private fun MainTabs(
     }
 
     val tabs = listOf(
-        MainTab("Лента", Icons.Rounded.Home),
-        MainTab("Чаты", Icons.Rounded.Chat),
-        MainTab("Уведомления", Icons.Rounded.Notifications),
-        MainTab("Профиль", Icons.Rounded.Person)
+        MainTab(tr(R.string.feed_title), Icons.Rounded.Home),
+        MainTab(tr(R.string.chats_title), Icons.Rounded.Chat),
+        MainTab(tr(R.string.notif_title), Icons.Rounded.Notifications),
+        MainTab(tr(R.string.profile_title), Icons.Rounded.Person)
     )
 
     Scaffold(
@@ -313,7 +315,7 @@ private fun MainTabs(
                 ExtendedFloatingActionButton(
                     onClick = { showComposer = true },
                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = { Text("Пост") }
+                    text = { Text(tr(R.string.main_new_post)) }
                 )
             }
         }

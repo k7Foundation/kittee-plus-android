@@ -75,6 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import ru.kittee.plus.R
 import ru.kittee.plus.data.BotCreateResponse
 import ru.kittee.plus.data.BotDto
 import ru.kittee.plus.data.KitteeApi
@@ -89,6 +90,8 @@ import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
 import ru.kittee.plus.ui.components.MarkdownText
+import ru.kittee.plus.ui.i18n.AppLocale
+import ru.kittee.plus.ui.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +100,7 @@ fun SettingsTopBar(title: String, onBack: () -> Unit) {
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
             }
         }
     )
@@ -112,16 +115,19 @@ private data class PrivacyField(
     val setter: (PrivacySettings, String) -> PrivacySettings
 )
 
-private val privacyValueLabels = mapOf(
-    "all" to "Все",
-    "request" to "Запрос",
-    "nobody" to "Никто",
-    "friends" to "Друзья",
-    "friends_of_friends" to "Друзья друзей",
-    "public" to "Открытый",
-    "private" to "Закрытый"
-)
+@Composable
+private fun privacyValueLabel(value: String): String = when (value) {
+    "all" -> tr(R.string.privacy_val_all)
+    "request" -> tr(R.string.privacy_val_request)
+    "nobody" -> tr(R.string.privacy_val_nobody)
+    "friends" -> tr(R.string.privacy_val_friends)
+    "friends_of_friends" -> tr(R.string.privacy_val_friends_of_friends)
+    "public" -> tr(R.string.privacy_val_public)
+    "private" -> tr(R.string.privacy_val_private)
+    else -> value
+}
 
+@Composable
 private fun privacyFields(settings: PrivacySettings): List<PrivacyField> {
     val defaults = mapOf(
         "who_can_message_first" to listOf("all", "request", "nobody"),
@@ -133,28 +139,28 @@ private fun privacyFields(settings: PrivacySettings): List<PrivacyField> {
     fun opts(key: String): List<String> = settings.options[key]?.takeIf { it.isNotEmpty() } ?: defaults[key].orEmpty()
     return listOf(
         PrivacyField(
-            "who_can_message_first", "Кто может писать первым",
-            "Личные сообщения от других пользователей", opts("who_can_message_first"),
+            "who_can_message_first", tr(R.string.privacy_field_message_title),
+            tr(R.string.privacy_field_message_desc), opts("who_can_message_first"),
             { it.whoCanMessageFirst }, { s, v -> s.copy(whoCanMessageFirst = v) }
         ),
         PrivacyField(
-            "who_can_friend_request", "Кто может отправлять заявки в друзья",
-            "Запросы на добавление в друзья", opts("who_can_friend_request"),
+            "who_can_friend_request", tr(R.string.privacy_field_friend_title),
+            tr(R.string.privacy_field_friend_desc), opts("who_can_friend_request"),
             { it.whoCanFriendRequest }, { s, v -> s.copy(whoCanFriendRequest = v) }
         ),
         PrivacyField(
-            "who_can_comment", "Кто может комментировать",
-            "Комментарии к вашим публикациям", opts("who_can_comment"),
+            "who_can_comment", tr(R.string.privacy_field_comment_title),
+            tr(R.string.privacy_field_comment_desc), opts("who_can_comment"),
             { it.whoCanComment }, { s, v -> s.copy(whoCanComment = v) }
         ),
         PrivacyField(
-            "who_can_view_posts", "Кто может видеть посты",
-            "Видимость публикаций в лентах и рекомендациях", opts("who_can_view_posts"),
+            "who_can_view_posts", tr(R.string.privacy_field_view_title),
+            tr(R.string.privacy_field_view_desc), opts("who_can_view_posts"),
             { it.whoCanViewPosts }, { s, v -> s.copy(whoCanViewPosts = v) }
         ),
         PrivacyField(
-            "profile_type", "Тип профиля",
-            "Закрытый профиль скрыт от всех, кроме друзей", opts("profile_type"),
+            "profile_type", tr(R.string.privacy_field_profile_title),
+            tr(R.string.privacy_field_profile_desc), opts("profile_type"),
             { it.profileType }, { s, v -> s.copy(profileType = v) }
         )
     )
@@ -187,11 +193,11 @@ fun PrivacyScreen(api: KitteeApi, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { load() }
 
-    Scaffold(topBar = { SettingsTopBar("Конфиденциальность", onBack) }) { padding ->
+    Scaffold(topBar = { SettingsTopBar(tr(R.string.privacy_title), onBack) }) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
-                loading && draft == null -> KitteeLoading("Загружаем настройки…")
-                error != null && draft == null -> KitteeError(error ?: "Ошибка", onRetry = { scope.launch { load() } })
+                loading && draft == null -> KitteeLoading(tr(R.string.privacy_loading))
+                error != null && draft == null -> KitteeError(error ?: tr(R.string.common_error), onRetry = { scope.launch { load() } })
                 draft != null -> {
                     val d = draft!!
                     val fields = privacyFields(d)
@@ -204,7 +210,7 @@ fun PrivacyScreen(api: KitteeApi, onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            "Настройки применяются на текущем инстансе и управляют видимостью вашего профиля, постов и личных сообщений.",
+                            tr(R.string.privacy_intro),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -234,7 +240,7 @@ fun PrivacyScreen(api: KitteeApi, onBack: () -> Unit) {
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                                     ) {
                                         Text(
-                                            privacyValueLabels[current] ?: current,
+                                            privacyValueLabel(current),
                                             style = MaterialTheme.typography.labelLarge,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                         )
@@ -258,7 +264,7 @@ fun PrivacyScreen(api: KitteeApi, onBack: () -> Unit) {
                                         }
                                         api.updatePrivacy(patch)
                                         settings = d
-                                        info = "Настройки конфиденциальности сохранены"
+                                        info = AppLocale.get(R.string.privacy_saved)
                                     } catch (e: Exception) {
                                         error = e.userMessage()
                                     } finally {
@@ -278,7 +284,7 @@ fun PrivacyScreen(api: KitteeApi, onBack: () -> Unit) {
                                 )
                                 Spacer(Modifier.width(8.dp))
                             }
-                            Text("Сохранить настройки")
+                            Text(tr(R.string.privacy_save))
                         }
                     }
                 }
@@ -306,7 +312,7 @@ fun PrivacyScreen(api: KitteeApi, onBack: () -> Unit) {
                             RadioButton(selected = selected == option, onClick = { selected = option })
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                privacyValueLabels[option] ?: option,
+                                privacyValueLabel(option),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
@@ -318,10 +324,10 @@ fun PrivacyScreen(api: KitteeApi, onBack: () -> Unit) {
                     draft = picker.setter(d, selected)
                     info = null
                     pickerField = null
-                }) { Text("Выбрать") }
+                }) { Text(tr(R.string.privacy_choose)) }
             },
             dismissButton = {
-                TextButton(onClick = { pickerField = null }) { Text("Отмена") }
+                TextButton(onClick = { pickerField = null }) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
@@ -362,15 +368,15 @@ private fun CopyableTokenDialog(
             TextButton(onClick = {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("Kittee Plus token", token))
-                Toast.makeText(context, "Токен скопирован", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, AppLocale.get(R.string.token_copied), Toast.LENGTH_SHORT).show()
             }) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Скопировать")
+                Text(tr(R.string.token_copy))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Закрыть") }
+            TextButton(onClick = onDismiss) { Text(tr(R.string.token_close)) }
         }
     )
 }
@@ -402,15 +408,15 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("MCP-токены") },
+                title = { Text(tr(R.string.mcp_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { scope.launch { reload() } }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить список")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.settings_refresh_list))
                     }
                 }
             )
@@ -419,7 +425,7 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(
-                    "MCP-токен даёт доступ к вашему аккаунту из MCP-клиентов и AI-агентов (KITTEEPLUS_TOKEN). Токен показывается только один раз после создания.",
+                    tr(R.string.mcp_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -431,7 +437,7 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Создать токен")
+                    Text(tr(R.string.mcp_create))
                 }
                 val err = error
                 if (!err.isNullOrBlank()) {
@@ -441,11 +447,11 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
             }
             when {
-                loading && tokens.isEmpty() -> KitteeLoading("Загружаем токены…")
+                loading && tokens.isEmpty() -> KitteeLoading(tr(R.string.mcp_loading))
                 tokens.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KitteeEmpty(
-                        title = "MCP-токенов пока нет",
-                        subtitle = "Создайте токен, чтобы использовать Kittee Plus в AI-инструментах",
+                        title = tr(R.string.mcp_empty_title),
+                        subtitle = tr(R.string.mcp_empty_subtitle),
                         icon = Icons.Rounded.Key
                     )
                 }
@@ -468,7 +474,7 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            token.name?.ifBlank { "Без имени" } ?: "Без имени",
+                                            token.name?.ifBlank { null } ?: tr(R.string.mcp_unnamed),
                                             style = MaterialTheme.typography.titleMedium
                                         )
                                         Spacer(Modifier.width(8.dp))
@@ -479,7 +485,7 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
                                             ) {
                                                 Text(
-                                                    "отозван",
+                                                    tr(R.string.mcp_revoked),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                 )
@@ -487,13 +493,13 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                                         }
                                     }
                                     Text(
-                                        "ID ${token.id} · создан ${formatUtc(token.createdAt)}",
+                                        tr(R.string.mcp_id_created, token.id, formatUtc(token.createdAt)),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (!token.lastUsedAt.isNullOrBlank()) {
                                         Text(
-                                            "Использован: ${formatUtc(token.lastUsedAt)}",
+                                            tr(R.string.mcp_used, formatUtc(token.lastUsedAt)),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -503,7 +509,7 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                                     IconButton(onClick = { revokeTarget = token }) {
                                         Icon(
                                             Icons.Rounded.Delete,
-                                            contentDescription = "Отозвать токен",
+                                            contentDescription = tr(R.string.mcp_revoke_token),
                                             tint = MaterialTheme.colorScheme.error
                                         )
                                     }
@@ -522,13 +528,13 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
         var dialogError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { if (!busy) showCreate = false },
-            title = { Text("Новый MCP-токен") },
+            title = { Text(tr(R.string.mcp_new_title)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it; dialogError = null },
-                        label = { Text("Название (например, «Мой iPhone»)") },
+                        label = { Text(tr(R.string.mcp_name_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -543,7 +549,7 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                 TextButton(
                     onClick = {
                         if (name.trim().isEmpty()) {
-                            dialogError = "Введите название токена"
+                            dialogError = AppLocale.get(R.string.mcp_name_required)
                         } else {
                             busy = true
                             scope.launch {
@@ -566,10 +572,10 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text("Создать")
+                    Text(tr(R.string.common_create))
                 }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false }, enabled = !busy) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { showCreate = false }, enabled = !busy) { Text(tr(R.string.common_cancel)) } }
         )
     }
 
@@ -577,9 +583,9 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
         val tokenValue = created.token
         if (!tokenValue.isNullOrBlank()) {
             CopyableTokenDialog(
-                title = "MCP-токен создан",
+                title = tr(R.string.mcp_created_title),
                 token = tokenValue,
-                note = "Скопируйте токен сейчас — сервер больше не покажет его. Используйте его как KITTEEPLUS_TOKEN.",
+                note = tr(R.string.mcp_created_note),
                 onDismiss = { createdToken = null }
             )
         } else {
@@ -590,23 +596,23 @@ fun McpTokensScreen(api: KitteeApi, onBack: () -> Unit) {
     revokeTarget?.let { token ->
         AlertDialog(
             onDismissRequest = { revokeTarget = null },
-            title = { Text("Отозвать токен?") },
-            text = { Text("После отзыва запросы с этим токеном будут получать 401. Действие необратимо.") },
+            title = { Text(tr(R.string.mcp_revoke_title)) },
+            text = { Text(tr(R.string.mcp_revoke_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     revokeTarget = null
                     scope.launch {
                         try {
                             api.revokeMcpToken(token.id)
-                            Toast.makeText(context, "Токен отозван", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, AppLocale.get(R.string.mcp_revoked_toast), Toast.LENGTH_SHORT).show()
                             reload()
                         } catch (e: Exception) {
                             error = e.userMessage()
                         }
                     }
-                }) { Text("Отозвать", color = MaterialTheme.colorScheme.error) }
+                }) { Text(tr(R.string.common_revoke), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { revokeTarget = null }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { revokeTarget = null }) { Text(tr(R.string.common_cancel)) } }
         )
     }
 }
@@ -639,15 +645,15 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Боты") },
+                title = { Text(tr(R.string.bots_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { scope.launch { reload() } }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить список")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.settings_refresh_list))
                     }
                 }
             )
@@ -656,7 +662,7 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(
-                    "Бот — отдельный аккаунт без почты и пароля. Он работает как обычный пользователь: постит, лайкает, комментирует и общается в чатах. Токен бота показывается один раз.",
+                    tr(R.string.bots_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -668,7 +674,7 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Создать бота")
+                    Text(tr(R.string.bots_create))
                 }
                 val err = error
                 if (!err.isNullOrBlank()) {
@@ -678,11 +684,11 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
             }
             when {
-                loading && bots.isEmpty() -> KitteeLoading("Загружаем ботов…")
+                loading && bots.isEmpty() -> KitteeLoading(tr(R.string.bots_loading))
                 bots.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KitteeEmpty(
-                        title = "Ботов пока нет",
-                        subtitle = "Создайте MCP-бота или regular-бота для автоматизации",
+                        title = tr(R.string.bots_empty_title),
+                        subtitle = tr(R.string.bots_empty_subtitle),
                         icon = Icons.Rounded.SmartToy
                     )
                 }
@@ -720,7 +726,12 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                                     )
                                     val username = bot.username ?: bot.login?.let { "@$it" } ?: ""
                                     Text(
-                                        "$username · вид: ${bot.kind ?: "mcp"} · создан ${formatUtc(bot.createdAt)}",
+                                        tr(
+                                            R.string.bots_item_meta,
+                                            username,
+                                            if ((bot.kind ?: "mcp") == "regular") tr(R.string.bots_kind_regular) else tr(R.string.bots_kind_mcp),
+                                            formatUtc(bot.createdAt)
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -729,7 +740,7 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                                     IconButton(onClick = { revokeTarget = bot to tokenId }) {
                                         Icon(
                                             Icons.Rounded.Delete,
-                                            contentDescription = "Отозвать токен бота",
+                                            contentDescription = tr(R.string.bots_revoke_token),
                                             tint = MaterialTheme.colorScheme.error
                                         )
                                     }
@@ -750,13 +761,13 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
         var dialogError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { if (!busy) showCreate = false },
-            title = { Text("Новый бот") },
+            title = { Text(tr(R.string.bots_new_title)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it; dialogError = null },
-                        label = { Text("Username (@my_helper_bot)") },
+                        label = { Text(tr(R.string.bots_username_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -764,7 +775,7 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Отображаемое имя (необязательно)") },
+                        label = { Text(tr(R.string.bots_display_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -773,7 +784,7 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                         FilterChip(
                             selected = kind == "mcp",
                             onClick = { kind = "mcp" },
-                            label = { Text("mcp") },
+                            label = { Text(tr(R.string.bots_kind_mcp)) },
                             leadingIcon = if (kind == "mcp") {
                                 { Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp)) }
                             } else null
@@ -781,7 +792,7 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                         FilterChip(
                             selected = kind == "regular",
                             onClick = { kind = "regular" },
-                            label = { Text("regular") }
+                            label = { Text(tr(R.string.bots_kind_regular)) }
                         )
                     }
                     val err = dialogError
@@ -796,7 +807,7 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                     onClick = {
                         val clean = username.trim()
                         if (clean.length !in 3..33 || !clean.removePrefix("@").matches(Regex("[A-Za-z0-9_]+"))) {
-                            dialogError = "Username: 3–32 символа, только латиница, цифры и _"
+                            dialogError = AppLocale.get(R.string.bots_username_invalid)
                         } else {
                             busy = true
                             scope.launch {
@@ -822,10 +833,10 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text("Создать")
+                    Text(tr(R.string.common_create))
                 }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false }, enabled = !busy) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { showCreate = false }, enabled = !busy) { Text(tr(R.string.common_cancel)) } }
         )
     }
 
@@ -833,9 +844,9 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
         val token = response.token
         if (!token.isNullOrBlank()) {
             CopyableTokenDialog(
-                title = "Бот ${response.bot?.username ?: "создан"}",
+                title = tr(R.string.bots_created_title, response.bot?.username ?: tr(R.string.bots_created_fallback)),
                 token = token,
-                note = "Токен бота показывается один раз. Он является единственным способом входа для бота. Сохраните его сейчас.",
+                note = tr(R.string.bots_created_note),
                 onDismiss = { created = null }
             )
         } else {
@@ -846,23 +857,23 @@ fun BotsScreen(api: KitteeApi, onBack: () -> Unit) {
     revokeTarget?.let { (bot, tokenId) ->
         AlertDialog(
             onDismissRequest = { revokeTarget = null },
-            title = { Text("Отозвать токен бота?") },
-            text = { Text("Бот ${bot.username ?: bot.login ?: ""} потеряет доступ к аккаунту.") },
+            title = { Text(tr(R.string.bots_revoke_title)) },
+            text = { Text(tr(R.string.bots_revoke_body, bot.username ?: bot.login.orEmpty())) },
             confirmButton = {
                 TextButton(onClick = {
                     revokeTarget = null
                     scope.launch {
                         try {
                             api.revokeBotToken(tokenId)
-                            Toast.makeText(context, "Токен бота отозван", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, AppLocale.get(R.string.bots_revoked_toast), Toast.LENGTH_SHORT).show()
                             reload()
                         } catch (e: Exception) {
                             error = e.userMessage()
                         }
                     }
-                }) { Text("Отозвать", color = MaterialTheme.colorScheme.error) }
+                }) { Text(tr(R.string.common_revoke), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { revokeTarget = null }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { revokeTarget = null }) { Text(tr(R.string.common_cancel)) } }
         )
     }
 }
@@ -888,19 +899,19 @@ fun LegalScreen(api: KitteeApi, onBack: () -> Unit, onOpenDocument: (String) -> 
 
     LaunchedEffect(Unit) { load() }
 
-    Scaffold(topBar = { SettingsTopBar("Документы и лицензия", onBack) }) { padding ->
+    Scaffold(topBar = { SettingsTopBar(tr(R.string.legal_title), onBack) }) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
-                loading && docs.isEmpty() -> KitteeLoading("Загружаем документы…")
+                loading && docs.isEmpty() -> KitteeLoading(tr(R.string.legal_loading_docs))
                 error != null && docs.isEmpty() -> Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                    KitteeError(error ?: "Ошибка", onRetry = { scope.launch { load() } })
+                    KitteeError(error ?: tr(R.string.common_error), onRetry = { scope.launch { load() } })
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        OutlinedButton(onClick = { onOpenDocument("privacy") }) { Text("Политика") }
+                        OutlinedButton(onClick = { onOpenDocument("privacy") }) { Text(tr(R.string.legal_policy_short)) }
                         Spacer(Modifier.width(8.dp))
-                        OutlinedButton(onClick = { onOpenDocument("terms") }) { Text("Условия") }
+                        OutlinedButton(onClick = { onOpenDocument("terms") }) { Text(tr(R.string.legal_terms_short)) }
                     }
                 }
                 else -> LazyColumn(
@@ -910,7 +921,7 @@ fun LegalScreen(api: KitteeApi, onBack: () -> Unit, onOpenDocument: (String) -> 
                 ) {
                     item {
                         Text(
-                            "Правовые документы инстанса",
+                            tr(R.string.legal_server_docs),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -942,7 +953,7 @@ fun LegalScreen(api: KitteeApi, onBack: () -> Unit, onOpenDocument: (String) -> 
                                     val updated = doc.updatedAt
                                     if (!updated.isNullOrBlank()) {
                                         Text(
-                                            "Обновлено: $updated",
+                                            tr(R.string.common_updated_at, updated),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -956,7 +967,7 @@ fun LegalScreen(api: KitteeApi, onBack: () -> Unit, onOpenDocument: (String) -> 
                             OutlinedButton(
                                 onClick = { onOpenDocument("privacy") },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Политика конфиденциальности") }
+                            ) { Text(tr(R.string.legal_doc_privacy)) }
                         }
                     }
                     if (docs.none { it.id == "terms" }) {
@@ -964,7 +975,7 @@ fun LegalScreen(api: KitteeApi, onBack: () -> Unit, onOpenDocument: (String) -> 
                             OutlinedButton(
                                 onClick = { onOpenDocument("terms") },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Условия использования") }
+                            ) { Text(tr(R.string.legal_doc_terms)) }
                         }
                     }
                     item {
@@ -976,14 +987,14 @@ fun LegalScreen(api: KitteeApi, onBack: () -> Unit, onOpenDocument: (String) -> 
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
-                                    "Лицензия клиента",
+                                    tr(R.string.legal_client_license),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "Kittee Plus для Android распространяется под GNU Affero General Public License v3.0 (AGPL-3.0-or-later). Исходный код доступен в репозитории проекта.",
+                                    tr(R.string.legal_license_body),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
@@ -1021,16 +1032,16 @@ fun LegalDocumentScreen(api: KitteeApi, documentId: String, onBack: () -> Unit) 
         topBar = {
             TopAppBar(
                 title = {
-                    Text(doc?.title?.ifBlank { null } ?: "Документ", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(doc?.title?.ifBlank { null } ?: tr(R.string.legal_document_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { reloadKey++ }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить документ")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.legal_refresh_document))
                     }
                 }
             )
@@ -1038,8 +1049,8 @@ fun LegalDocumentScreen(api: KitteeApi, documentId: String, onBack: () -> Unit) 
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
-                loading -> KitteeLoading("Загружаем документ…")
-                error != null -> KitteeError(error ?: "Ошибка", onRetry = { scope.launch { reloadKey++ } })
+                loading -> KitteeLoading(tr(R.string.legal_loading_doc))
+                error != null -> KitteeError(error ?: tr(R.string.common_error), onRetry = { scope.launch { reloadKey++ } })
                 doc != null -> {
                     val d = doc!!
                     Column(
@@ -1051,7 +1062,7 @@ fun LegalDocumentScreen(api: KitteeApi, documentId: String, onBack: () -> Unit) 
                         val updated = d.updatedAt
                         if (!updated.isNullOrBlank()) {
                             Text(
-                                "Обновлено: $updated",
+                                tr(R.string.common_updated_at, updated),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -14,12 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.kittee.plus.R
 import ru.kittee.plus.data.ApiException
 import ru.kittee.plus.data.ChatDto
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
 import ru.kittee.plus.data.MessageDto
 import ru.kittee.plus.data.userMessage
+import ru.kittee.plus.ui.i18n.AppLocale
 
 data class ChatsUiState(
     val chats: List<ChatDto> = emptyList(),
@@ -104,11 +106,11 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
             val result = runCatching {
                 try {
                     api.createChat(userId)
-                    "Чат создан"
+                    AppLocale.get(R.string.chats_created)
                 } catch (e: ApiException) {
                     if (e.code == "chat_request_required") {
                         api.sendChatRequest(userId)
-                        "Запрос на чат отправлен — писать можно после принятия"
+                        AppLocale.get(R.string.chats_request_sent)
                     } else {
                         throw e
                     }

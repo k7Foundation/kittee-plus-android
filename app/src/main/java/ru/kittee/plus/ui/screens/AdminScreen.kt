@@ -105,6 +105,11 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import java.time.Instant
+import ru.kittee.plus.R
 import ru.kittee.plus.data.AdminOverview
 import ru.kittee.plus.data.AdminOverviewStats
 import ru.kittee.plus.data.AdminPost
@@ -120,6 +125,8 @@ import ru.kittee.plus.ui.components.InfoBanner
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
+import ru.kittee.plus.ui.i18n.AppLocale
+import ru.kittee.plus.ui.i18n.tr
 
 private const val ADMIN_PAGE_SIZE = 30
 
@@ -139,22 +146,27 @@ fun AdminScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var showComposer by remember { mutableStateOf(false) }
-    val tabs = listOf("Обзор", "Пользователи", "Посты", "Жалобы")
+    val tabs = listOf(
+        tr(R.string.admin_tab_overview),
+        tr(R.string.admin_tab_users),
+        tr(R.string.admin_tab_posts),
+        tr(R.string.admin_tab_reports)
+    )
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text("Админ-панель") },
+                    title = { Text(tr(R.string.admin_title)) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                         }
                     },
                     actions = {
                         IconButton(onClick = { reloadKey++ }) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Обновить")
+                            Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.common_refresh))
                         }
                     }
                 )
@@ -174,7 +186,7 @@ fun AdminScreen(
                 ExtendedFloatingActionButton(
                     onClick = { showComposer = true },
                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = { Text("Новый пост") }
+                    text = { Text(tr(R.string.admin_new_post)) }
                 )
             }
         }
@@ -232,24 +244,24 @@ private fun AdminOverviewTab(api: KitteeApi, reloadKey: Int) {
     LaunchedEffect(reloadKey) { load() }
 
     when {
-        loading && overview == null -> KitteeLoading("Загружаем обзор…")
+        loading && overview == null -> KitteeLoading(tr(R.string.admin_loading_overview))
         error != null && overview == null -> KitteeError(
-            message = error ?: "Ошибка",
+            message = error ?: tr(R.string.common_error),
             onRetry = { scope.launch { load() } }
         )
         else -> {
             val stats = overview?.stats ?: AdminOverviewStats()
             val cells = listOf(
-                AdminStatCell("Пользователи", stats.users, Icons.Rounded.People),
-                AdminStatCell("Активные", stats.activeUsers, Icons.Rounded.Person),
-                AdminStatCell("Боты", stats.bots, Icons.Rounded.Memory),
-                AdminStatCell("Администраторы", stats.admins, Icons.Rounded.Security),
-                AdminStatCell("Заблокированы", stats.bannedUsers, Icons.Rounded.Block),
-                AdminStatCell("Публикации", stats.posts, Icons.Rounded.Comment),
-                AdminStatCell("Комментарии", stats.comments, Icons.Rounded.ChatBubbleOutline),
-                AdminStatCell("Открытые жалобы", stats.openReports, Icons.Rounded.Flag),
-                AdminStatCell("Всего жалоб", stats.reports, Icons.Rounded.Flag),
-                AdminStatCell("Активные MCP-токены", stats.activeTokens, Icons.Rounded.TaskAlt)
+                AdminStatCell(tr(R.string.admin_stat_users), stats.users, Icons.Rounded.People),
+                AdminStatCell(tr(R.string.admin_stat_active), stats.activeUsers, Icons.Rounded.Person),
+                AdminStatCell(tr(R.string.admin_stat_bots), stats.bots, Icons.Rounded.Memory),
+                AdminStatCell(tr(R.string.admin_stat_admins), stats.admins, Icons.Rounded.Security),
+                AdminStatCell(tr(R.string.admin_stat_banned), stats.bannedUsers, Icons.Rounded.Block),
+                AdminStatCell(tr(R.string.admin_stat_posts), stats.posts, Icons.Rounded.Comment),
+                AdminStatCell(tr(R.string.admin_stat_comments), stats.comments, Icons.Rounded.ChatBubbleOutline),
+                AdminStatCell(tr(R.string.admin_stat_open_reports), stats.openReports, Icons.Rounded.Flag),
+                AdminStatCell(tr(R.string.admin_stat_reports), stats.reports, Icons.Rounded.Flag),
+                AdminStatCell(tr(R.string.admin_stat_tokens), stats.activeTokens, Icons.Rounded.TaskAlt)
             )
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
@@ -267,20 +279,20 @@ private fun AdminOverviewTab(api: KitteeApi, reloadKey: Int) {
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
                             Text(
-                                "Сводка по инстансу",
+                                tr(R.string.admin_summary_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Данные административной панели сервера в реальном времени",
+                                tr(R.string.admin_summary_subtitle),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             val updated = formatUtc(overview?.updated)
                             if (updated.isNotBlank()) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    "Обновлено: $updated",
+                                    tr(R.string.common_updated_at, updated),
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
@@ -343,11 +355,12 @@ private fun AdminUsersTab(api: KitteeApi, reloadKey: Int, currentUserId: Long?) 
     var editing by remember { mutableStateOf<AdminUser?>(null) }
     val scope = rememberCoroutineScope()
     val filters = listOf(
-        "all" to "Все",
-        "admins" to "Админы",
-        "moderators" to "Модераторы",
-        "banned" to "Заблокированные",
-        "bots" to "Боты"
+        "all" to tr(R.string.admin_filter_all),
+        "admins" to tr(R.string.admin_filter_admins),
+        "moderators" to tr(R.string.admin_filter_moderators),
+        "banned" to tr(R.string.admin_filter_banned),
+        "muted" to tr(R.string.admin_filter_muted),
+        "bots" to tr(R.string.admin_filter_bots)
     )
 
     suspend fun load(reset: Boolean) {
@@ -383,12 +396,12 @@ private fun AdminUsersTab(api: KitteeApi, reloadKey: Int, currentUserId: Long?) 
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Поиск: логин, имя или email") },
+            placeholder = { Text(tr(R.string.admin_search_users)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Очистить")
+                        Icon(Icons.Rounded.Close, contentDescription = tr(R.string.common_clear))
                     }
                 }
             },
@@ -426,14 +439,14 @@ private fun AdminUsersTab(api: KitteeApi, reloadKey: Int, currentUserId: Long?) 
             )
         }
         when {
-            loading && users.isEmpty() -> KitteeLoading("Загружаем пользователей…")
+            loading && users.isEmpty() -> KitteeLoading(tr(R.string.admin_loading_users))
             error != null && users.isEmpty() -> KitteeError(
-                message = error ?: "Ошибка",
+                message = error ?: tr(R.string.common_error),
                 onRetry = { scope.launch { load(reset = true) } }
             )
             users.isEmpty() -> KitteeEmpty(
-                title = "Пользователи не найдены",
-                subtitle = "Попробуйте изменить запрос или фильтр",
+                title = tr(R.string.admin_users_not_found),
+                subtitle = tr(R.string.admin_try_change_query),
                 icon = Icons.Rounded.People
             )
             else -> LazyColumn(
@@ -443,7 +456,7 @@ private fun AdminUsersTab(api: KitteeApi, reloadKey: Int, currentUserId: Long?) 
             ) {
                 item {
                     Text(
-                        "Найдено: $total",
+                        tr(R.string.admin_found_count, total),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp)
@@ -464,7 +477,7 @@ private fun AdminUsersTab(api: KitteeApi, reloadKey: Int, currentUserId: Long?) 
                                 OutlinedButton(
                                     onClick = { scope.launch { load(reset = false) } },
                                     shape = CircleShape
-                                ) { Text("Загрузить ещё") }
+                                ) { Text(tr(R.string.admin_load_more)) }
                             }
                         }
                     }
@@ -531,13 +544,13 @@ private fun AdminUserCard(user: AdminUser, onClick: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (user.isAdmin) {
-                        AdminTag("Админ", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                        AdminTag(tr(R.string.admin_tag_admin), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     if (user.isModer) {
-                        AdminTag("Модер", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                        AdminTag(tr(R.string.admin_tag_moder), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                     if (user.verifica) {
-                        AdminTag("Верифицирован", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                        AdminTag(tr(R.string.admin_tag_verified), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                     }
                     if (user.maxVerified) {
                         AdminTag("Max", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
@@ -546,20 +559,35 @@ private fun AdminUserCard(user: AdminUser, onClick: () -> Unit) {
                         AdminTag("Kittee", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)
                     }
                     if (user.isBot) {
-                        AdminTag("Бот", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)
+                        AdminTag(tr(R.string.admin_tag_bot), MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)
                     }
                     if (user.isBanned) {
-                        AdminTag("Заблокирован", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+                        AdminTag(tr(R.string.admin_tag_banned), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+                    }
+                    if (user.isMuted) {
+                        AdminTag(tr(R.string.admin_tag_muted), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Постов: ${user.posts} · Подписчиков: ${user.followers} · Подписок: ${user.following}",
+                    tr(R.string.admin_stats_line, user.posts, user.followers, user.following),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (user.isMuted) {
+                    val until = formatUtc(user.mutedUntil)
+                    if (until.isNotBlank()) {
+                        Text(
+                            until,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
             Icon(
                 Icons.Rounded.ChevronRight,
@@ -601,6 +629,13 @@ private fun AdminUserSheet(
     var kitteeAccount by remember(user.id) { mutableStateOf(user.kitteeAccount) }
     var isBanned by remember(user.id) { mutableStateOf(user.isBanned) }
     var bannedReason by remember(user.id) { mutableStateOf(user.bannedReason.orEmpty()) }
+    var isMuted by remember(user.id) { mutableStateOf(user.isMuted) }
+    var mutedReason by remember(user.id) { mutableStateOf(user.mutedReason.orEmpty()) }
+    var muteDurationHours by remember(user.id) { mutableStateOf(0) }
+    var muteDurationTouched by remember(user.id) { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var requestBusy by remember { mutableStateOf(false) }
+    var deleteBusy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -633,46 +668,98 @@ private fun AdminUserSheet(
 
             Spacer(Modifier.height(14.dp))
             Text(
-                "Роли и права",
+                tr(R.string.admin_roles_heading),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
             AdminToggleRow(
-                title = "Администратор",
-                subtitle = "Доступ к этой панели и управлению пользователями",
+                title = tr(R.string.admin_role_admin),
+                subtitle = tr(R.string.admin_role_admin_desc),
                 checked = isAdmin,
                 enabled = !isSelf
             ) { isAdmin = it }
             AdminToggleRow(
-                title = "Модератор",
-                subtitle = "Роль модератора",
+                title = tr(R.string.admin_role_moderator),
+                subtitle = tr(R.string.admin_role_moderator_desc),
                 checked = isModer
             ) { isModer = it }
             AdminToggleRow(
-                title = "Верифицирован",
-                subtitle = "Галочка Verified",
+                title = tr(R.string.admin_role_verified),
+                subtitle = tr(R.string.admin_role_verified_desc),
                 checked = verifica
             ) { verifica = it }
             AdminToggleRow(
-                title = "Max Verified",
-                subtitle = "Галочка MaxVerified",
+                title = tr(R.string.admin_role_max),
+                subtitle = tr(R.string.admin_role_max_desc),
                 checked = maxVerified
             ) { maxVerified = it }
             AdminToggleRow(
-                title = "Kittee Account",
-                subtitle = "Галочка KitteeAccount",
+                title = tr(R.string.admin_role_kittee),
+                subtitle = tr(R.string.admin_role_kittee_desc),
                 checked = kitteeAccount
             ) { kitteeAccount = it }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
             Text(
-                "Блокировка",
+                tr(R.string.admin_section_mute),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            AdminToggleRow(
+                title = tr(R.string.admin_muted_toggle),
+                subtitle = tr(R.string.admin_muted_toggle_desc),
+                checked = isMuted,
+                enabled = !isSelf
+            ) {
+                isMuted = it
+                error = null
+            }
+            if (isMuted) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        0 to tr(R.string.admin_mute_forever),
+                        1 to tr(R.string.admin_mute_hour),
+                        24 to tr(R.string.admin_mute_day),
+                        168 to tr(R.string.admin_mute_week)
+                    ).forEach { (hours, label) ->
+                        FilterChip(
+                            selected = muteDurationHours == hours,
+                            onClick = {
+                                muteDurationHours = hours
+                                muteDurationTouched = true
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = mutedReason,
+                    onValueChange = { mutedReason = it.take(500); error = null },
+                    label = { Text(tr(R.string.admin_mute_reason_label)) },
+                    supportingText = { Text("${mutedReason.length}/500") },
+                    minLines = 1,
+                    maxLines = 3,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+            Text(
+                tr(R.string.admin_section_ban),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.error
             )
             AdminToggleRow(
-                title = "Заблокирован",
-                subtitle = "Все сессии пользователя будут завершены",
+                title = tr(R.string.admin_banned_toggle),
+                subtitle = tr(R.string.admin_banned_toggle_desc),
                 checked = isBanned,
                 enabled = !isSelf
             ) {
@@ -684,7 +771,7 @@ private fun AdminUserSheet(
                 OutlinedTextField(
                     value = bannedReason,
                     onValueChange = { bannedReason = it.take(500); error = null },
-                    label = { Text("Причина блокировки") },
+                    label = { Text(tr(R.string.admin_ban_reason_label)) },
                     supportingText = { Text("${bannedReason.length}/500") },
                     minLines = 2,
                     maxLines = 4,
@@ -694,7 +781,7 @@ private fun AdminUserSheet(
             }
             if (isSelf) {
                 Spacer(Modifier.height(8.dp))
-                InfoBanner("Нельзя снять права администратора или заблокировать самого себя.")
+                InfoBanner(tr(R.string.admin_self_warning))
             }
             val err = error
             if (!err.isNullOrBlank()) {
@@ -708,6 +795,11 @@ private fun AdminUserSheet(
                         saving = true
                         error = null
                         try {
+                            val mutedUntilValue: String? = if (!isMuted) null else when {
+                                !muteDurationTouched && user.isMuted && !user.mutedUntil.isNullOrBlank() -> user.mutedUntil
+                                muteDurationHours == 0 -> null
+                                else -> Instant.now().plusSeconds(muteDurationHours * 3600L).toString()
+                            }
                             api.adminUpdateUser(
                                 id = user.id,
                                 isAdmin = isAdmin,
@@ -716,9 +808,12 @@ private fun AdminUserSheet(
                                 bannedReason = bannedReason.trim(),
                                 verifica = verifica,
                                 maxVerified = maxVerified,
-                                kitteeAccount = kitteeAccount
+                                kitteeAccount = kitteeAccount,
+                                isMuted = isMuted,
+                                mutedUntil = mutedUntilValue,
+                                mutedReason = mutedReason.trim()
                             )
-                            Toast.makeText(context, "Пользователь обновлён", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, AppLocale.get(R.string.admin_user_updated), Toast.LENGTH_SHORT).show()
                             onSaved()
                         } catch (e: Exception) {
                             error = e.userMessage()
@@ -739,8 +834,83 @@ private fun AdminUserSheet(
                     )
                     Spacer(Modifier.width(8.dp))
                 }
-                Text("Сохранить")
+                Text(tr(R.string.common_save))
             }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        requestBusy = true
+                        error = null
+                        try {
+                            api.adminRequestEmail(user.id)
+                            Toast.makeText(
+                                context,
+                                AppLocale.get(R.string.admin_request_email_sent),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (e: Exception) {
+                            error = e.userMessage()
+                        } finally {
+                            requestBusy = false
+                        }
+                    }
+                },
+                enabled = !saving && !requestBusy && !deleteBusy,
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) { Text(tr(R.string.admin_request_email)) }
+            if (!isSelf) {
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = { confirmDelete = true },
+                    enabled = !saving && !deleteBusy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(tr(R.string.admin_delete_account), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        if (confirmDelete) {
+            AlertDialog(
+                onDismissRequest = { if (!deleteBusy) confirmDelete = false },
+                icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+                title = { Text(tr(R.string.admin_delete_account_title)) },
+                text = {
+                    Text(tr(R.string.admin_delete_account_body, "${user.handle()} · ID ${user.id}"))
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                deleteBusy = true
+                                error = null
+                                try {
+                                    val result = api.adminDeleteUser(user.id)
+                                    val media = ((result as? JsonObject)?.get("media_deleted") as? JsonPrimitive)?.intOrNull ?: 0
+                                    confirmDelete = false
+                                    Toast.makeText(
+                                        context,
+                                        AppLocale.get(R.string.admin_delete_account_deleted, media),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    onSaved()
+                                } catch (e: Exception) {
+                                    deleteBusy = false
+                                    confirmDelete = false
+                                    error = e.userMessage()
+                                }
+                            }
+                        },
+                        enabled = !deleteBusy
+                    ) { Text(tr(R.string.admin_delete_account_confirm), color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDelete = false }, enabled = !deleteBusy) {
+                        Text(tr(R.string.common_cancel))
+                    }
+                }
+            )
         }
     }
 }
@@ -782,6 +952,9 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
     var error by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<AdminPost?>(null) }
     var deleteBusy by remember { mutableStateOf(false) }
+    var hiding by remember { mutableStateOf<AdminPost?>(null) }
+    var hideReason by remember { mutableStateOf("") }
+    var hideBusy by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -817,12 +990,12 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Поиск по тексту или автору") },
+            placeholder = { Text(tr(R.string.admin_search_posts)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Очистить")
+                        Icon(Icons.Rounded.Close, contentDescription = tr(R.string.common_clear))
                     }
                 }
             },
@@ -845,14 +1018,14 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
             )
         }
         when {
-            loading && posts.isEmpty() -> KitteeLoading("Загружаем публикации…")
+            loading && posts.isEmpty() -> KitteeLoading(tr(R.string.admin_loading_posts))
             error != null && posts.isEmpty() -> KitteeError(
-                message = error ?: "Ошибка",
+                message = error ?: tr(R.string.common_error),
                 onRetry = { scope.launch { load(reset = true) } }
             )
             posts.isEmpty() -> KitteeEmpty(
-                title = "Публикации не найдены",
-                subtitle = "Попробуйте изменить поисковый запрос",
+                title = tr(R.string.admin_posts_not_found),
+                subtitle = tr(R.string.admin_try_change_search),
                 icon = Icons.Rounded.Comment
             )
             else -> LazyColumn(
@@ -862,14 +1035,38 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
             ) {
                 item {
                     Text(
-                        "Найдено: $total",
+                        tr(R.string.admin_found_count, total),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp)
                     )
                 }
                 items(posts, key = { it.id }) { post ->
-                    AdminPostCard(post = post, onDelete = { deleting = post })
+                    AdminPostCard(
+                        post = post,
+                        onHide = {
+                            hiding = post
+                            hideReason = ""
+                        },
+                        onUnhide = {
+                            scope.launch {
+                                try {
+                                    api.adminUnhidePost(post.id)
+                                    posts = posts.map {
+                                        if (it.id == post.id) it.copy(hidden = false, hiddenReason = null, hiddenAt = null) else it
+                                    }
+                                    Toast.makeText(
+                                        context,
+                                        AppLocale.get(R.string.admin_post_unhidden_toast),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        onDelete = { deleting = post }
+                    )
                 }
                 if (posts.size < total) {
                     item {
@@ -883,7 +1080,7 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
                                 OutlinedButton(
                                     onClick = { scope.launch { load(reset = false) } },
                                     shape = CircleShape
-                                ) { Text("Загрузить ещё") }
+                                ) { Text(tr(R.string.admin_load_more)) }
                             }
                         }
                     }
@@ -896,11 +1093,10 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
         AlertDialog(
             onDismissRequest = { if (!deleteBusy) deleting = null },
             icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-            title = { Text("Удалить публикацию?") },
+            title = { Text(tr(R.string.admin_delete_post_title)) },
             text = {
                 Text(
-                    "Публикация #${post.id} от ${post.authorHandle()} будет удалена безвозвратно. " +
-                        "Связанные жалобы получат статус «Обработана»."
+                    tr(R.string.admin_delete_post_body, post.id, post.authorHandle())
                 )
             },
             confirmButton = {
@@ -909,11 +1105,17 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
                         scope.launch {
                             deleteBusy = true
                             try {
-                                api.adminDeletePost(post.id)
+                                val result = api.adminDeletePost(post.id)
+                                val media = ((result as? JsonObject)?.get("media_deleted") as? JsonPrimitive)?.intOrNull ?: 0
                                 posts = posts.filterNot { it.id == post.id }
                                 total = (total - 1).coerceAtLeast(0)
                                 deleting = null
-                                Toast.makeText(context, "Публикация удалена", Toast.LENGTH_SHORT).show()
+                                val msg = if (media > 0) {
+                                    AppLocale.get(R.string.admin_post_deleted_media, media)
+                                } else {
+                                    AppLocale.get(R.string.admin_post_deleted)
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             } catch (e: Exception) {
                                 Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
                             } finally {
@@ -922,17 +1124,80 @@ private fun AdminPostsTab(api: KitteeApi, reloadKey: Int) {
                         }
                     },
                     enabled = !deleteBusy
-                ) { Text("Удалить") }
+                ) { Text(tr(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = null }, enabled = !deleteBusy) { Text("Отмена") }
+                TextButton(onClick = { deleting = null }, enabled = !deleteBusy) { Text(tr(R.string.common_cancel)) }
+            }
+        )
+    }
+
+    hiding?.let { post ->
+        AlertDialog(
+            onDismissRequest = { if (!hideBusy) hiding = null },
+            icon = { Icon(Icons.Rounded.Block, contentDescription = null) },
+            title = { Text(tr(R.string.admin_hide_post_title)) },
+            text = {
+                Column {
+                    Text(tr(R.string.admin_hide_post_body))
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = hideReason,
+                        onValueChange = { hideReason = it.take(500) },
+                        label = { Text(tr(R.string.admin_hide_reason_label)) },
+                        supportingText = { Text("${hideReason.length}/500") },
+                        minLines = 1,
+                        maxLines = 3,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            hideBusy = true
+                            try {
+                                val reason = hideReason.trim()
+                                api.adminHidePost(post.id, reason)
+                                posts = posts.map {
+                                    if (it.id == post.id) it.copy(
+                                        hidden = true,
+                                        hiddenReason = reason.ifBlank { null },
+                                        hiddenAt = Instant.now().toString()
+                                    ) else it
+                                }
+                                hiding = null
+                                Toast.makeText(
+                                    context,
+                                    AppLocale.get(R.string.admin_post_hidden_toast),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
+                            } finally {
+                                hideBusy = false
+                            }
+                        }
+                    },
+                    enabled = !hideBusy
+                ) { Text(tr(R.string.admin_hide_post)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { hiding = null }, enabled = !hideBusy) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
 }
 
 @Composable
-private fun AdminPostCard(post: AdminPost, onDelete: () -> Unit) {
+private fun AdminPostCard(
+    post: AdminPost,
+    onHide: () -> Unit,
+    onUnhide: () -> Unit,
+    onDelete: () -> Unit
+) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -961,10 +1226,18 @@ private fun AdminPostCard(post: AdminPost, onDelete: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                if (post.hidden) {
+                    AdminTag(
+                        tr(R.string.admin_post_hidden_tag),
+                        MaterialTheme.colorScheme.errorContainer,
+                        MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Rounded.Delete,
-                        contentDescription = "Удалить публикацию",
+                        contentDescription = tr(R.string.common_delete_post),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -990,6 +1263,25 @@ private fun AdminPostCard(post: AdminPost, onDelete: () -> Unit) {
                         MaterialTheme.colorScheme.tertiaryContainer,
                         MaterialTheme.colorScheme.onTertiaryContainer
                     )
+                }
+            }
+            if (post.hidden && !post.hiddenReason.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr(R.string.admin_reason, post.hiddenReason),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (post.hidden) {
+                    TextButton(onClick = onUnhide) { Text(tr(R.string.admin_unhide_post)) }
+                } else {
+                    TextButton(onClick = onHide) { Text(tr(R.string.admin_hide_post)) }
                 }
             }
         }
@@ -1043,13 +1335,13 @@ private fun AdminPostComposerSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                "Новый пост от администратора",
+                tr(R.string.admin_post_composer_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Публикуется через админский эндпоинт от вашего имени. До 4 изображений.",
+                tr(R.string.admin_post_composer_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1057,7 +1349,7 @@ private fun AdminPostComposerSheet(
             OutlinedTextField(
                 value = body,
                 onValueChange = { body = it; error = null },
-                placeholder = { Text("Текст публикации…") },
+                placeholder = { Text(tr(R.string.admin_post_composer_placeholder)) },
                 minLines = 4,
                 maxLines = 8,
                 shape = MaterialTheme.shapes.large,
@@ -1071,7 +1363,7 @@ private fun AdminPostComposerSheet(
                         Box(modifier = Modifier.size(96.dp)) {
                             AsyncImage(
                                 model = uri,
-                                contentDescription = "Выбранное изображение",
+                                contentDescription = tr(R.string.common_selected_image),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -1092,7 +1384,7 @@ private fun AdminPostComposerSheet(
                                 ) {
                                     Icon(
                                         Icons.Rounded.Close,
-                                        contentDescription = "Убрать изображение",
+                                        contentDescription = tr(R.string.common_remove_image),
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -1105,7 +1397,7 @@ private fun AdminPostComposerSheet(
             OutlinedButton(
                 onClick = {
                     if (uris.size >= 4) {
-                        error = "Можно прикрепить не более 4 изображений"
+                        error = AppLocale.get(R.string.common_max_images)
                     } else {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
@@ -1116,7 +1408,7 @@ private fun AdminPostComposerSheet(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Прикрепить изображения (${uris.size}/4)")
+                Text(tr(R.string.common_attach_images, uris.size))
             }
             val err = error
             if (!err.isNullOrBlank()) {
@@ -1132,7 +1424,7 @@ private fun AdminPostComposerSheet(
                         try {
                             val imageIds = uris.map { api.uploadImage(it) }
                             api.adminCreatePost(body.trim(), imageIds)
-                            Toast.makeText(context, "Пост опубликован", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, AppLocale.get(R.string.admin_post_published), Toast.LENGTH_SHORT).show()
                             onPosted()
                         } catch (e: Exception) {
                             error = e.userMessage()
@@ -1152,9 +1444,9 @@ private fun AdminPostComposerSheet(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text(if (uris.isNotEmpty()) "Загружаем и публикуем…" else "Публикуем…")
+                    Text(tr(if (uris.isNotEmpty()) R.string.common_publishing_upload else R.string.common_publishing))
                 } else {
-                    Text("Опубликовать")
+                    Text(tr(R.string.common_publish))
                 }
             }
         }
@@ -1177,11 +1469,11 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val filters = listOf(
-        "all" to "Все",
-        "open" to "Открытые",
-        "reviewed" to "Просмотренные",
-        "dismissed" to "Отклонённые",
-        "actioned" to "Обработанные"
+        "all" to tr(R.string.admin_filter_all),
+        "open" to tr(R.string.admin_report_status_open),
+        "reviewed" to tr(R.string.admin_report_status_reviewed),
+        "dismissed" to tr(R.string.admin_report_status_dismissed),
+        "actioned" to tr(R.string.admin_report_status_actioned)
     )
 
     suspend fun load(reset: Boolean) {
@@ -1237,14 +1529,14 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
             )
         }
         when {
-            loading && reports.isEmpty() -> KitteeLoading("Загружаем жалобы…")
+            loading && reports.isEmpty() -> KitteeLoading(tr(R.string.admin_reports_loading))
             error != null && reports.isEmpty() -> KitteeError(
-                message = error ?: "Ошибка",
+                message = error ?: tr(R.string.common_error),
                 onRetry = { scope.launch { load(reset = true) } }
             )
             reports.isEmpty() -> KitteeEmpty(
-                title = "Жалоб нет",
-                subtitle = "В этой категории пока нет обращений",
+                title = tr(R.string.admin_reports_empty_title),
+                subtitle = tr(R.string.admin_reports_empty_subtitle),
                 icon = Icons.Rounded.Flag
             )
             else -> LazyColumn(
@@ -1254,7 +1546,7 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
             ) {
                 item {
                     Text(
-                        "Найдено: $total",
+                        tr(R.string.admin_found_count, total),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp)
@@ -1279,7 +1571,7 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
                                 OutlinedButton(
                                     onClick = { scope.launch { load(reset = false) } },
                                     shape = CircleShape
-                                ) { Text("Загрузить ещё") }
+                                ) { Text(tr(R.string.admin_load_more)) }
                             }
                         }
                     }
@@ -1300,7 +1592,7 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
                         api.adminUpdateReport(report.id, newStatus)
                         reports = reports.map { if (it.id == report.id) it.copy(status = newStatus) else it }
                         statusDialog = null
-                        Toast.makeText(context, "Статус обновлён", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, AppLocale.get(R.string.admin_status_updated), Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
                         Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
                     } finally {
@@ -1316,11 +1608,10 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
         AlertDialog(
             onDismissRequest = { if (!actionBusy) deleteDialog = null },
             icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-            title = { Text(if (isPost) "Удалить публикацию?" else "Удалить комментарий?") },
+            title = { Text(tr(if (isPost) R.string.admin_delete_report_post_title else R.string.admin_delete_report_comment_title)) },
             text = {
                 Text(
-                    "Цель жалобы #${report.id} (${adminTargetTypeLabel(report.targetType)} #${report.targetId}) " +
-                        "будет удалена безвозвратно, а жалоба получит статус «Обработана»."
+                    tr(R.string.admin_delete_report_body, report.id, adminTargetTypeLabel(report.targetType), report.targetId)
                 )
             },
             confirmButton = {
@@ -1335,7 +1626,7 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
                                     if (it.id == report.id) it.copy(status = "actioned") else it
                                 }
                                 deleteDialog = null
-                                Toast.makeText(context, "Удалено, жалоба обработана", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, AppLocale.get(R.string.admin_deleted_report_actioned), Toast.LENGTH_SHORT).show()
                             } catch (e: Exception) {
                                 Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
                             } finally {
@@ -1344,10 +1635,10 @@ private fun AdminReportsTab(api: KitteeApi, reloadKey: Int) {
                         }
                     },
                     enabled = !actionBusy
-                ) { Text("Удалить") }
+                ) { Text(tr(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteDialog = null }, enabled = !actionBusy) { Text("Отмена") }
+                TextButton(onClick = { deleteDialog = null }, enabled = !actionBusy) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
@@ -1382,7 +1673,10 @@ private fun AdminReportCard(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "От " + if (report.reporterLogin.isBlank()) "пользователя #${report.reporterId}" else "@${report.reporterLogin}",
+                tr(
+                    R.string.admin_from,
+                    if (report.reporterLogin.isBlank()) tr(R.string.admin_reporter_user, report.reporterId) else "@${report.reporterLogin}"
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1403,7 +1697,7 @@ private fun AdminReportCard(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Причина: ${report.reason}",
+                tr(R.string.admin_reason, report.reason),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -1421,9 +1715,9 @@ private fun AdminReportCard(
             val reviewed = formatUtc(report.reviewedAt)
             Text(
                 buildString {
-                    append("Создана: $created")
+                    append(tr(R.string.admin_created_at, created))
                     if (reviewed.isNotBlank()) {
-                        append(" · Проверена: $reviewed")
+                        append(tr(R.string.admin_reviewed_at, reviewed))
                         if (report.reviewedByLogin.isNotBlank()) append(" (@${report.reviewedByLogin})")
                     }
                 },
@@ -1435,11 +1729,11 @@ private fun AdminReportCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                TextButton(onClick = onChangeStatus) { Text("Изменить статус") }
+                TextButton(onClick = onChangeStatus) { Text(tr(R.string.admin_change_status)) }
                 if (report.targetType == "post" || report.targetType == "comment") {
                     TextButton(onClick = onDeleteTarget) {
                         Text(
-                            if (report.targetType == "post") "Удалить пост" else "Удалить комментарий",
+                            tr(if (report.targetType == "post") R.string.admin_delete_post_action else R.string.admin_delete_comment_action),
                             color = MaterialTheme.colorScheme.error
                         )
                     }
@@ -1460,7 +1754,7 @@ private fun AdminReportStatusDialog(
     val options = listOf("open", "reviewed", "dismissed", "actioned")
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Статус жалобы #${report.id}") },
+        title = { Text(tr(R.string.admin_report_status_title, report.id)) },
         text = {
             Column {
                 options.forEach { status ->
@@ -1492,11 +1786,11 @@ private fun AdminReportStatusDialog(
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(6.dp))
                 }
-                Text("Сохранить")
+                Text(tr(R.string.common_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Отмена") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(tr(R.string.common_cancel)) }
         }
     )
 }

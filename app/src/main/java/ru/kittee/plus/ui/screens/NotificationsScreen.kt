@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.kittee.plus.R
 import ru.kittee.plus.data.NotificationDto
 import ru.kittee.plus.data.formatUtc
 import ru.kittee.plus.ui.NotificationsViewModel
@@ -56,6 +57,7 @@ import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
+import ru.kittee.plus.ui.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,9 +72,9 @@ fun NotificationsScreen(viewModel: NotificationsViewModel) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Уведомления")
+                        Text(tr(R.string.notif_title))
                         Text(
-                            if (ui.connected) "На связи · непрочитано: ${ui.unread}" else "Подключение…",
+                            if (ui.connected) tr(R.string.notif_connected, ui.unread) else tr(R.string.notif_connecting),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -81,11 +83,11 @@ fun NotificationsScreen(viewModel: NotificationsViewModel) {
                 actions = {
                     if (ui.unread > 0) {
                         IconButton(onClick = { viewModel.markAllRead() }) {
-                            Icon(Icons.Rounded.DoneAll, contentDescription = "Прочитать все")
+                            Icon(Icons.Rounded.DoneAll, contentDescription = tr(R.string.notif_mark_all))
                         }
                     }
                     IconButton(onClick = { viewModel.refresh() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить уведомления")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.notif_refresh))
                     }
                 }
             )
@@ -93,15 +95,15 @@ fun NotificationsScreen(viewModel: NotificationsViewModel) {
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when {
-                ui.loading && ui.notifications.isEmpty() -> KitteeLoading("Загружаем уведомления…")
+                ui.loading && ui.notifications.isEmpty() -> KitteeLoading(tr(R.string.notif_loading))
                 ui.error != null && ui.notifications.isEmpty() -> KitteeError(
-                    message = ui.error ?: "Ошибка",
+                    message = ui.error ?: tr(R.string.common_error),
                     onRetry = { viewModel.refresh() }
                 )
                 ui.notifications.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KitteeEmpty(
-                        title = "Уведомлений нет",
-                        subtitle = "Лайки, комментарии и новые подписчики появятся здесь",
+                        title = tr(R.string.notif_empty_title),
+                        subtitle = tr(R.string.notif_empty_subtitle),
                         icon = Icons.Rounded.Notifications
                     )
                 }

@@ -16,6 +16,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import ru.kittee.plus.R
+import ru.kittee.plus.ui.i18n.AppLocale
 
 const val OFFICIAL_INSTANCE_ID = "official"
 const val OFFICIAL_INSTANCE_URL = "https://kitteeplus.nikiya.xyz"
@@ -112,7 +114,7 @@ data class UserDto(
     @SerialName("posts_list") val postsList: List<PostDto>? = null
 ) {
     fun nameValue(): String =
-        displayName?.ifBlank { null } ?: displayUsername?.ifBlank { null } ?: login?.let { "@$it" } ?: "Пользователь"
+        displayName?.ifBlank { null } ?: displayUsername?.ifBlank { null } ?: login?.let { "@$it" } ?: AppLocale.get(R.string.common_user_fallback)
 
     fun bannerImageUrl(): String? {
         val fromBanner: String? = when (val b = banner) {
@@ -227,7 +229,7 @@ data class ChatDto(
 ) {
     fun titleValue(): String =
         name ?: title ?: peer?.displayName ?: peer?.login ?: otherUser?.displayName
-        ?: otherUser?.login ?: user?.displayName ?: user?.login ?: "Чат #$id"
+        ?: otherUser?.login ?: user?.displayName ?: user?.login ?: AppLocale.get(R.string.common_chat_title, id)
 
     fun avatarUrlValue(): String? =
         peer?.avatarUrl ?: otherUser?.avatarUrl ?: user?.avatarUrl
@@ -269,7 +271,7 @@ data class MessageDto(
     fun senderNameValue(): String =
         displayName?.ifBlank { null } ?: sender?.displayName?.ifBlank { null }
         ?: displayUsername?.ifBlank { null } ?: sender?.displayUsername?.ifBlank { null }
-        ?: sender?.login ?: login ?: user?.displayName?.ifBlank { null } ?: user?.login ?: "Пользователь"
+        ?: sender?.login ?: login ?: user?.displayName?.ifBlank { null } ?: user?.login ?: AppLocale.get(R.string.common_user_fallback)
     fun senderAvatarValue(): String? = avatarUrl ?: sender?.avatarUrl ?: user?.avatarUrl
     fun senderBadgeUrls(): List<String> =
         ((sender ?: user)?.badgeUrls().orEmpty() + badges.stringList().mapNotNull { MediaUrl.resolve(it) })
@@ -296,7 +298,7 @@ data class NotificationDto(
     fun actorNameValue(): String {
         val actor = params["actor"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
             ?: actorLogin?.let { if (it.startsWith("@")) it else "@$it" }
-            ?: "Кто-то"
+            ?: AppLocale.get(R.string.notif_someone)
         return actor
     }
 
@@ -306,18 +308,24 @@ data class NotificationDto(
     fun localizedText(): String {
         val actor = params["actor"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
             ?: actorLogin?.let { if (it.startsWith("@")) it else "@$it" }
-            ?: "Кто-то"
+            ?: AppLocale.get(R.string.notif_someone)
         val preview = params["preview"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
         return when (template) {
-            "like_post" -> "$actor лайкнул(а) ваш пост"
-            "like_photos" -> "$actor лайкнул(а) ваши фотографии"
-            "comment_post" -> "$actor прокомментировал(а): ${preview ?: "…"}"
-            "follow_user" -> "$actor подписался(-ась) на вас"
+            "like_post" -> AppLocale.get(R.string.notif_like_post, actor)
+            "like_photos" -> AppLocale.get(R.string.notif_like_photos, actor)
+            "comment_post" -> AppLocale.get(R.string.notif_comment_post, actor, preview ?: "…")
+            "follow_user" -> AppLocale.get(R.string.notif_follow_user, actor)
+            "post_hidden" -> {
+                val reason = params["reason"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
+                if (reason.isNullOrBlank()) AppLocale.get(R.string.notif_post_hidden_no_reason, actor)
+                else AppLocale.get(R.string.notif_post_hidden, actor, reason)
+            }
+            "request_email" -> AppLocale.get(R.string.notif_request_email, actor)
             else -> message ?: when (type) {
-                "like" -> "$actor лайкнул(а) ваш пост"
-                "comment" -> "$actor прокомментировал(а): ${preview ?: "…"}"
-                "follow" -> "$actor подписался(-ась) на вас"
-                else -> "Новое уведомление"
+                "like" -> AppLocale.get(R.string.notif_like_post, actor)
+                "comment" -> AppLocale.get(R.string.notif_comment_post, actor, preview ?: "…")
+                "follow" -> AppLocale.get(R.string.notif_follow_user, actor)
+                else -> AppLocale.get(R.string.notif_default)
             }
         }
     }

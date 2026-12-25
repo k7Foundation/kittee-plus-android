@@ -78,6 +78,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import ru.kittee.plus.R
 import ru.kittee.plus.data.AppInstance
 import ru.kittee.plus.data.formatUtc
 import ru.kittee.plus.data.userMessage
@@ -85,6 +86,8 @@ import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.components.InfoBanner
 import ru.kittee.plus.ui.components.KitteeTextLogo
+import ru.kittee.plus.ui.i18n.AppLocale
+import ru.kittee.plus.ui.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,7 +146,7 @@ fun AuthScreen(
                         Icon(Icons.Rounded.Dns, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Инстанс: $instanceName",
+                            text = tr(R.string.auth_instance_label, instanceName),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -158,7 +161,7 @@ fun AuthScreen(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Клиент $instanceName",
+                text = tr(R.string.auth_client_label, instanceName),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -183,7 +186,7 @@ fun AuthScreen(
                                     localError = null
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                            ) { Text("Вход") }
+                            ) { Text(tr(R.string.auth_login_tab)) }
                             SegmentedButton(
                                 selected = registerMode,
                                 onClick = {
@@ -191,12 +194,12 @@ fun AuthScreen(
                                     localError = null
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                            ) { Text("Регистрация") }
+                            ) { Text(tr(R.string.auth_register_tab)) }
                         }
                     } else {
                         InfoBanner(
-                            text = state.config?.registrationDisabledReason?.ifBlank { "Регистрация на этом инстансе отключена" }
-                                ?: "Регистрация на этом инстансе отключена"
+                            text = state.config?.registrationDisabledReason?.ifBlank { null }
+                                ?: tr(R.string.auth_registration_disabled)
                         )
                     }
 
@@ -204,7 +207,7 @@ fun AuthScreen(
 
                     if (registerMode) {
                         InfoBanner(
-                            text = "Прочитайте условия использования перед тем как создать аккаунт",
+                            text = tr(R.string.auth_terms_notice),
                             onClick = { onOpenLegal("terms") }
                         )
                         Spacer(Modifier.height(16.dp))
@@ -221,7 +224,7 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = login,
                             onValueChange = { login = it; localError = null },
-                            label = { Text("Логин (3–32 символа, a-z, 0-9, _)") },
+                            label = { Text(tr(R.string.auth_login_hint)) },
                             singleLine = true,
                             shape = MaterialTheme.shapes.large,
                             modifier = Modifier.fillMaxWidth()
@@ -230,7 +233,7 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = identifier,
                             onValueChange = { identifier = it; localError = null },
-                            label = { Text("Логин или email") },
+                            label = { Text(tr(R.string.auth_login_label)) },
                             singleLine = true,
                             shape = MaterialTheme.shapes.large,
                             modifier = Modifier.fillMaxWidth()
@@ -241,13 +244,13 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it; localError = null },
-                        label = { Text(if (registerMode) "Пароль (минимум 8 символов)" else "Пароль") },
+                        label = { Text(tr(if (registerMode) R.string.auth_password_hint else R.string.auth_password)) },
                         leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = if (passwordVisible) "Скрыть пароль" else "Показать пароль"
+                                    contentDescription = tr(if (passwordVisible) R.string.auth_hide_password else R.string.auth_show_password)
                                 )
                             }
                         },
@@ -269,7 +272,7 @@ fun AuthScreen(
                     }
                     if (!state.configError.isNullOrBlank() && state.config == null) {
                         Spacer(Modifier.height(12.dp))
-                        InfoBanner("Не удалось получить конфиг инстанса: ${state.configError}", isError = true)
+                        InfoBanner(tr(R.string.auth_config_load_error, state.configError.orEmpty()), isError = true)
                     }
 
                     Spacer(Modifier.height(20.dp))
@@ -281,17 +284,17 @@ fun AuthScreen(
                                 val trimmedLogin = login.trim()
                                 when {
                                     !trimmedEmail.contains("@") || !trimmedEmail.contains(".") ->
-                                        localError = "Введите корректный email"
+                                        localError = AppLocale.get(R.string.auth_email_invalid)
                                     trimmedLogin.length !in 3..32 || !trimmedLogin.all { it.isLetterOrDigit() || it == '_' } ->
-                                        localError = "Логин: 3–32 символа, только латиница, цифры и _"
+                                        localError = AppLocale.get(R.string.auth_login_invalid)
                                     password.length < 8 ->
-                                        localError = "Пароль должен быть не короче 8 символов"
+                                        localError = AppLocale.get(R.string.auth_password_too_short)
                                     else -> app.register(trimmedEmail, trimmedLogin, password)
                                 }
                             } else {
                                 when {
-                                    identifier.isBlank() -> localError = "Введите логин или email"
-                                    password.isBlank() -> localError = "Введите пароль"
+                                    identifier.isBlank() -> localError = AppLocale.get(R.string.auth_enter_login_or_email)
+                                    password.isBlank() -> localError = AppLocale.get(R.string.auth_enter_password)
                                     else -> app.login(identifier, password)
                                 }
                             }
@@ -317,7 +320,7 @@ fun AuthScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(if (registerMode) "Создать аккаунт" else "Войти", style = MaterialTheme.typography.labelLarge)
+                        Text(tr(if (registerMode) R.string.auth_create_account else R.string.auth_sign_in), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -331,13 +334,13 @@ fun AuthScreen(
                     onClick = { onOpenLegal("privacy") },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Конфиденциальность", style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    Text(tr(R.string.auth_privacy), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                 }
                 TextButton(
                     onClick = { onOpenLegal("terms") },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Условия использования", style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    Text(tr(R.string.auth_terms), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -378,10 +381,10 @@ fun VerifyScreen(app: AppViewModel, state: AppUiState) {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text("Подтвердите почту", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Text(tr(R.string.verify_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Мы отправили письмо со ссылкой для подтверждения. Откройте ссылку на телефоне — приложение подтвердит почту автоматически (kitteeplus://verify?token=…). Либо откройте ссылку в браузере и вернитесь сюда.",
+                text = tr(R.string.verify_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -399,7 +402,7 @@ fun VerifyScreen(app: AppViewModel, state: AppUiState) {
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text("Email аккаунта") },
+                        label = { Text(tr(R.string.verify_account_email)) },
                         leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
@@ -409,7 +412,7 @@ fun VerifyScreen(app: AppViewModel, state: AppUiState) {
                     if (!requestedAt.isNullOrBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Последнее письмо запрошено: ${formatUtc(requestedAt)}",
+                            tr(R.string.verify_last_requested, formatUtc(requestedAt)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -439,7 +442,7 @@ fun VerifyScreen(app: AppViewModel, state: AppUiState) {
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text("Отправить письмо ещё раз")
+                        Text(tr(R.string.verify_resend))
                     }
                     Spacer(Modifier.height(10.dp))
                     FilledTonalButton(
@@ -450,13 +453,13 @@ fun VerifyScreen(app: AppViewModel, state: AppUiState) {
                     ) {
                         Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Я подтвердил(а) почту")
+                        Text(tr(R.string.verify_confirmed_button))
                     }
                     Spacer(Modifier.height(6.dp))
                     TextButton(
                         onClick = { app.backToLogin() },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Назад ко входу") }
+                    ) { Text(tr(R.string.verify_back_to_login)) }
                 }
             }
         }
@@ -492,10 +495,10 @@ fun EmailPromptScreen(app: AppViewModel, state: AppUiState) {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text("Укажите почту", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Text(tr(R.string.email_prompt_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(8.dp))
             Text(
-                "У аккаунта @${state.me?.login ?: ""} не указана почта. Добавьте её, чтобы получать уведомления и восстанавливать доступ.",
+                tr(R.string.email_prompt_body, state.me?.login.orEmpty()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -537,11 +540,11 @@ fun EmailPromptScreen(app: AppViewModel, state: AppUiState) {
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text("Сохранить и отправить письмо")
+                        Text(tr(R.string.email_save_and_send))
                     }
                     Spacer(Modifier.height(6.dp))
                     TextButton(onClick = { app.logout() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Выйти из аккаунта")
+                        Text(tr(R.string.email_logout))
                     }
                 }
             }
@@ -564,10 +567,10 @@ fun InstanceManagerDialog(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp)
         ) {
-            Text("Менеджер инстансов", style = MaterialTheme.typography.headlineSmall)
+            Text(tr(R.string.instances_manager_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Официальный инстанс Kittee Plus подключён по умолчанию. Свои инстансы проверяются автоматически.",
+                tr(R.string.instances_manager_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -583,10 +586,10 @@ fun InstanceManagerScreen(app: AppViewModel, state: AppUiState, onBack: () -> Un
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Инстансы") },
+                title = { Text(tr(R.string.instances_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                     }
                 }
             )
@@ -623,7 +626,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                 onSelect = {
                     app.selectInstance(instance.id)
                     if (instance.id != state.activeInstanceId) {
-                        Toast.makeText(context, "Инстанс: ${instance.name}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, AppLocale.get(R.string.instances_toast_selected, instance.name), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onRemove = if (instance.official) null else ({ app.removeInstance(instance.id) })
@@ -634,7 +637,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
     val configError = state.configError
     if (!configError.isNullOrBlank()) {
         Spacer(Modifier.height(8.dp))
-        InfoBanner("Не удалось загрузить конфиг инстанса: $configError", isError = true)
+        InfoBanner(tr(R.string.instances_config_load_error, configError.orEmpty()), isError = true)
     }
 
     Spacer(Modifier.height(12.dp))
@@ -645,7 +648,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
     ) {
         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(if (showAdd) "Скрыть форму" else "Добавить свой инстанс")
+        Text(tr(if (showAdd) R.string.instances_hide_form else R.string.instances_add_custom))
     }
     if (showAdd) {
         Spacer(Modifier.height(8.dp))
@@ -658,7 +661,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
-                    label = { Text("Название (необязательно)") },
+                    label = { Text(tr(R.string.instances_name_label)) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
@@ -667,7 +670,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                 OutlinedTextField(
                     value = newUrl,
                     onValueChange = { newUrl = it; addError = null },
-                    label = { Text("URL инстанса (https://…)") },
+                    label = { Text(tr(R.string.instances_url_label)) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
@@ -689,7 +692,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                                 newUrl = "https://"
                                 showAdd = false
                                 scope.launch {
-                                    Toast.makeText(context, "Инстанс добавлен", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, AppLocale.get(R.string.instances_added), Toast.LENGTH_SHORT).show()
                                 }
                             }.onFailure { addError = it.userMessage() }
                         }
@@ -702,7 +705,7 @@ fun InstanceManagerContent(app: AppViewModel, state: AppUiState) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text("Проверить и добавить")
+                    Text(tr(R.string.instances_check_and_add))
                 }
             }
         }
@@ -740,7 +743,7 @@ private fun InstanceRow(
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ) {
                             Text(
-                                "официальный",
+                                tr(R.string.instances_official),
                                 style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
@@ -756,7 +759,7 @@ private fun InstanceRow(
             }
             if (onRemove != null) {
                 IconButton(onClick = onRemove) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Удалить инстанс")
+                    Icon(Icons.Rounded.Delete, contentDescription = tr(R.string.instances_remove))
                 }
             }
         }

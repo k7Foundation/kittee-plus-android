@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.kittee.plus.R
 import ru.kittee.plus.data.ApiException
 import ru.kittee.plus.data.ChatDto
 import ru.kittee.plus.data.MessageDto
@@ -78,6 +79,8 @@ import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
+import ru.kittee.plus.ui.i18n.AppLocale
+import ru.kittee.plus.ui.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,10 +98,10 @@ fun ChatsScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Чаты") },
+                title = { Text(tr(R.string.chats_title)) },
                 actions = {
                     IconButton(onClick = { viewModel.loadChats() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить чаты")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.chats_refresh))
                     }
                 }
             )
@@ -107,21 +110,21 @@ fun ChatsScreen(
             ExtendedFloatingActionButton(
                 onClick = { showNewChat = true },
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("Новый чат") }
+                text = { Text(tr(R.string.chats_new)) }
             )
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when {
-                ui.loading && ui.chats.isEmpty() -> KitteeLoading("Загружаем чаты…")
+                ui.loading && ui.chats.isEmpty() -> KitteeLoading(tr(R.string.chats_loading))
                 ui.error != null && ui.chats.isEmpty() -> KitteeError(
-                    message = ui.error ?: "Ошибка",
+                    message = ui.error ?: tr(R.string.common_error),
                     onRetry = { viewModel.loadChats() }
                 )
                 ui.chats.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KitteeEmpty(
-                        title = "Чатов пока нет",
-                        subtitle = "Начните личный диалог по ID или @username либо заведите групповой чат",
+                        title = tr(R.string.chats_empty_title),
+                        subtitle = tr(R.string.chats_empty_subtitle),
                         icon = Icons.Rounded.Chat
                     )
                 }
@@ -201,7 +204,7 @@ private fun ChatRow(chat: ChatDto, onClick: () -> Unit) {
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         ) {
                             Text(
-                                "группа",
+                                tr(R.string.common_group),
                                 style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
@@ -241,11 +244,11 @@ private fun NewChatDialog(
     var busy by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Новый чат") },
+        title = { Text(tr(R.string.chats_new_title)) },
         text = {
             Column {
                 Text(
-                    "Введите ID пользователя или @username, чтобы открыть личный чат. Если пользователь не друг и его приватность — «Запрос», сервер отправит запрос на чат.",
+                    tr(R.string.chats_new_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -256,7 +259,7 @@ private fun NewChatDialog(
                         target = value.filter { it.isLetterOrDigit() || it == '_' || it == '@' }.take(33)
                         error = null
                     },
-                    label = { Text("ID или @username") },
+                    label = { Text(tr(R.string.chats_target_label)) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
@@ -273,7 +276,7 @@ private fun NewChatDialog(
                 onClick = {
                     val value = target.trim()
                     if (value.isEmpty() || !Regex("^@?[A-Za-z0-9_]+$").matches(value)) {
-                        error = "Введите числовой ID или @username (латиница, цифры, _)"
+                        error = AppLocale.get(R.string.chats_target_error)
                     } else {
                         busy = true
                         onCreate(value) { message ->
@@ -288,11 +291,11 @@ private fun NewChatDialog(
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(6.dp))
                 }
-                Text("Открыть чат")
+                Text(tr(R.string.chats_open))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Отмена") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(tr(R.string.common_cancel)) }
         }
     )
 }
@@ -326,7 +329,11 @@ fun ChatRoomScreen(
                     Column {
                         Text(chat.titleValue(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "Личный чат" + if (chat.type.equals("group", true)) " · группа" else "",
+                            if (chat.type.equals("group", true)) {
+                                tr(R.string.chats_kind_group)
+                            } else {
+                                tr(R.string.chats_kind_private)
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -334,12 +341,12 @@ fun ChatRoomScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.refreshMessages() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить сообщения")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.chats_refresh_messages))
                     }
                 }
             )
@@ -361,7 +368,7 @@ fun ChatRoomScreen(
                         OutlinedTextField(
                             value = text,
                             onValueChange = { text = it; viewModel.clearActionError() },
-                            placeholder = { Text("Сообщение…") },
+                            placeholder = { Text(tr(R.string.chats_message_hint)) },
                             shape = MaterialTheme.shapes.large,
                             maxLines = 4,
                             modifier = Modifier.weight(1f)
@@ -382,7 +389,7 @@ fun ChatRoomScreen(
                             } else {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.Send,
-                                    contentDescription = "Отправить сообщение",
+                                    contentDescription = tr(R.string.chats_send),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -394,14 +401,14 @@ fun ChatRoomScreen(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
-                ui.messagesLoading && ui.messages.isEmpty() -> KitteeLoading("Загружаем сообщения…")
+                ui.messagesLoading && ui.messages.isEmpty() -> KitteeLoading(tr(R.string.chats_messages_loading))
                 ui.messagesError != null && ui.messages.isEmpty() -> KitteeError(
-                    message = ui.messagesError ?: "Ошибка",
+                    message = ui.messagesError ?: tr(R.string.common_error),
                     onRetry = { viewModel.refreshMessages() }
                 )
                 ui.messages.isEmpty() -> KitteeEmpty(
-                    title = "Сообщений пока нет",
-                    subtitle = "Напишите первое сообщение",
+                    title = tr(R.string.chats_messages_empty_title),
+                    subtitle = tr(R.string.chats_messages_empty_subtitle),
                     icon = Icons.Rounded.Chat
                 )
                 else -> LazyColumn(

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_back">Назад</string>
+    <string name="common_cancel">Отмена</string>
+    <string name="common_delete">Удалить</string>
+    <string name="common_save">Сохранить</string>
+    <string name="common_retry">Повторить</string>
+    <string name="common_refresh">Обновить</string>
+    <string name="common_close">Закрыть</string>
+    <string name="common_error">Ошибка</string>
+    <string name="common_clear">Очистить</string>
+    <string name="common_loading">Загрузка…</string>
+    <string name="common_edit">Изменить</string>
+    <string name="common_open_document">Открыть документ</string>
+    <string name="common_selected_image">Выбранное изображение</string>
+    <string name="common_remove_image">Убрать изображение</string>
+    <string name="common_max_images">Можно прикрепить не более 4 изображений</string>
+    <string name="common_attach_images">Прикрепить изображения (%1$d/4)</string>
+    <string name="common_publishing_upload">Загружаем и публикуем…</string>
+    <string name="common_publishing">Публикуем…</string>
+    <string name="common_publish">Опубликовать</string>
+    <string name="common_updated_at">Обновлено: %1$s</string>
+    <string name="common_user_fallback">Пользователь</string>
+    <string name="common_someone">Кто-то</string>
+    <string name="common_chat_title">Чат #%1$d</string>
+    <string name="common_group">группа</string>
+    <string name="common_official">официальный</string>
+    <string name="common_refresh_profile">Обновить профиль</string>
+    <string name="common_send">Отправить</string>
+</resources>

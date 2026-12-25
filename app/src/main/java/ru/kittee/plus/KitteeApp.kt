@@ -15,6 +15,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
+import ru.kittee.plus.ui.i18n.AppLocale
 
 class AppContainer(context: Application) {
     val appContext: Context = context.applicationContext
@@ -28,6 +29,7 @@ class KitteeApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        AppLocale.init(this)
         // Глобальный краш-хендлер: сохраняет отчёт и показывает экран сбоя.
         CrashLogger.install(this)
         container = AppContainer(this)

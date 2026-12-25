@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chats_title">Чаты</string>
+    <string name="chats_refresh">Обновить чаты</string>
+    <string name="chats_new">Новый чат</string>
+    <string name="chats_loading">Загружаем чаты…</string>
+    <string name="chats_empty_title">Чатов пока нет</string>
+    <string name="chats_empty_subtitle">Начните личный диалог по ID или @username либо заведите групповой чат</string>
+    <string name="chats_new_title">Новый чат</string>
+    <string name="chats_new_body">Введите ID пользователя или @username, чтобы открыть личный чат. Если пользователь не друг и его приватность — «Запрос», сервер отправит запрос на чат.</string>
+    <string name="chats_target_label">ID или @username</string>
+    <string name="chats_target_error">Введите числовой ID или @username (латиница, цифры, _)</string>
+    <string name="chats_open">Открыть чат</string>
+    <string name="chats_kind_private">Личный чат</string>
+    <string name="chats_kind_group">Групповой чат</string>
+    <string name="chats_refresh_messages">Обновить сообщения</string>
+    <string name="chats_message_hint">Сообщение…</string>
+    <string name="chats_send">Отправить сообщение</string>
+    <string name="chats_messages_loading">Загружаем сообщения…</string>
+    <string name="chats_messages_empty_title">Сообщений пока нет</string>
+    <string name="chats_messages_empty_subtitle">Напишите первое сообщение</string>
+    <string name="chats_created">Чат создан</string>
+    <string name="chats_request_sent">Запрос на чат отправлен — писать можно после принятия</string>
+</resources>

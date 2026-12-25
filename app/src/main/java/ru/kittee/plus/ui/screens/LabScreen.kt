@@ -43,15 +43,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ru.kittee.plus.R
 import ru.kittee.plus.data.LabPrefs
 import ru.kittee.plus.ui.components.InfoBanner
 
 /**
  * Kittee Lab — скрытое меню экспериментальных функций.
  * Открывается 10 быстрыми нажатиями на шапку профиля в разделе «Профиль».
+ *
+ * Здесь намеренно используется обычный [stringResource], а не `tr`: при включённой
+ * настройке «Выключить все стринги» Lab должен оставаться читаемым, чтобы её можно было вернуть.
  */
 @Composable
 fun LabScreen(onBack: () -> Unit) {
@@ -63,6 +68,7 @@ fun LabScreen(onBack: () -> Unit) {
     val lowRam = remember(context) { LabPrefs.isLowRamDevice(context) }
     var enabled by remember(context) { mutableStateOf(LabPrefs.isThreeDEmojiEnabled(context)) }
     var overridden by remember(context) { mutableStateOf(LabPrefs.hasOverride(context)) }
+    var hideAllStrings by remember(context) { mutableStateOf(LabPrefs.isHideAllStringsEnabled(context)) }
 
     Scaffold(topBar = { SettingsTopBar("Lab", onBack) }) { padding ->
         Column(
@@ -98,13 +104,13 @@ fun LabScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Kittee Lab",
+                        stringResource(R.string.lab_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Экспериментальные функции клиента. Они могут работать нестабильно и меняться без предупреждения.",
+                        stringResource(R.string.lab_subtitle),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -126,19 +132,22 @@ fun LabScreen(onBack: () -> Unit) {
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "Устройство",
+                            stringResource(R.string.lab_device_section),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    LabInfoRow("Оперативная память", ramText + if (lowRam) " · low-RAM" else "")
                     LabInfoRow(
-                        "3D-эмодзи по умолчанию",
-                        if (default3D) "включены" else "выключены"
+                        stringResource(R.string.lab_ram),
+                        ramText + if (lowRam) " · low-RAM" else ""
                     )
                     LabInfoRow(
-                        "Сейчас используются",
+                        stringResource(R.string.lab_default_3d),
+                        stringResource(if (default3D) R.string.lab_enabled else R.string.lab_disabled)
+                    )
+                    LabInfoRow(
+                        stringResource(R.string.lab_currently_using),
                         if (enabled) "Noto 3D Emoji" else "Noto Color Emoji"
                     )
                 }
@@ -169,12 +178,12 @@ fun LabScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "3D-эмодзи",
+                                stringResource(R.string.lab_3d_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                "Noto 3D Emoji вместо системных Noto Color Emoji",
+                                stringResource(R.string.lab_3d_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -194,17 +203,12 @@ fun LabScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     when {
                         !supports3D -> InfoBanner(
-                            text = "Недоступно: на устройстве 4 ГБ ОЗУ или меньше. " +
-                                "Остаются системные Noto Color Emoji."
+                            text = stringResource(R.string.lab_3d_unavailable)
                         )
                         else -> InfoBanner(
-                            text = if (default3D) {
-                                "На устройствах с 8 ГБ ОЗУ и больше 3D-эмодзи включены по умолчанию. " +
-                                    "Переключатель можно выключить, если эмодзи отображаются некорректно."
-                            } else {
-                                "ОЗУ больше 4 ГБ — 3D-эмодзи можно включить вручную. " +
-                                    "На 8 ГБ+ они включаются автоматически."
-                            }
+                            text = stringResource(
+                                if (default3D) R.string.lab_3d_default_on else R.string.lab_3d_manual
+                            )
                         )
                     }
 
@@ -227,8 +231,7 @@ fun LabScreen(onBack: () -> Unit) {
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    "Noto 3D Emoji — тяжёлый bitmap-шрифт (~35 МБ). " +
-                                        "На устройствах с небольшим объёмом памяти он может расходовать больше ОЗУ.",
+                                    stringResource(R.string.lab_3d_warning),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -251,8 +254,56 @@ fun LabScreen(onBack: () -> Unit) {
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Сбросить к значению по умолчанию")
+                            Text(stringResource(R.string.lab_3d_reset))
                         }
+                    }
+                }
+            }
+
+            // «Забавные настройки».
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.EmojiEmotions,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(R.string.lab_fun_section),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.lab_fun_hide_strings_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(R.string.lab_fun_hide_strings_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = hideAllStrings,
+                            onCheckedChange = { value ->
+                                LabPrefs.setHideAllStringsEnabled(context, value)
+                                hideAllStrings = LabPrefs.isHideAllStringsEnabled(context)
+                            }
+                        )
                     }
                 }
             }
@@ -275,7 +326,7 @@ fun LabScreen(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        "Как открыть Lab: 10 быстрых нажатий на шапку профиля в разделе «Профиль».",
+                        stringResource(R.string.lab_howto),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

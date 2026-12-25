@@ -85,6 +85,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
+import ru.kittee.plus.R
 import ru.kittee.plus.data.AppInstance
 import ru.kittee.plus.data.CommentDto
 import ru.kittee.plus.data.FeedMode
@@ -105,6 +106,8 @@ import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
 import ru.kittee.plus.ui.components.PostCard
 import ru.kittee.plus.ui.components.ProfileHeader
+import ru.kittee.plus.ui.i18n.AppLocale
+import ru.kittee.plus.ui.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,7 +121,6 @@ fun FeedScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var pendingDelete by remember { mutableStateOf<PostDto?>(null) }
-    val greetingName = state.me?.displayName?.ifBlank { state.me?.login } ?: "друг"
 
     LaunchedEffect(Unit) { feedViewModel.ensureLoaded() }
     LaunchedEffect(ui.actionError) {
@@ -143,40 +145,21 @@ fun FeedScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Лента") },
+                title = { Text(tr(R.string.feed_title)) },
                 actions = {
                     IconButton(onClick = { feedViewModel.refresh() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить ленту")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.feed_refresh))
                     }
                 }
             )
         }
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 2.dp)
-            ) {
-                Text(
-                    "Здравствуйте, $greetingName!",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    "Смотрите, что происходит в Kittee",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .padding(top = 10.dp, bottom = 6.dp)
+                    .padding(top = 8.dp, bottom = 6.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -184,15 +167,15 @@ fun FeedScreen(
                     FilterChip(
                         selected = ui.mode == mode,
                         onClick = { feedViewModel.setMode(mode) },
-                        label = { Text(mode.label) }
+                        label = { Text(tr(mode.labelRes)) }
                     )
                 }
             }
 
             when {
-                ui.loading && ui.posts.isEmpty() -> KitteeLoading("Загружаем ленту…")
+                ui.loading && ui.posts.isEmpty() -> KitteeLoading(tr(R.string.feed_loading))
                 ui.error != null && ui.posts.isEmpty() -> KitteeError(
-                    message = ui.error ?: "Ошибка загрузки",
+                    message = ui.error ?: tr(R.string.feed_error_loading),
                     onRetry = { feedViewModel.refresh() }
                 )
                 ui.posts.isEmpty() && ui.loadedOnce -> {
@@ -203,11 +186,11 @@ fun FeedScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         KitteeEmpty(
-                            title = "Здесь пока тихо",
+                            title = tr(R.string.feed_empty_title),
                             subtitle = when (ui.mode) {
-                                FeedMode.RECOMMENDATIONS -> "Рекомендации появятся, когда будет больше публикаций"
-                                FeedMode.PUBLIC -> "Публичных публикаций пока нет — будьте первым!"
-                                else -> "Подпишитесь на других или напишите первый пост"
+                                FeedMode.RECOMMENDATIONS -> tr(R.string.feed_empty_recommendations)
+                                FeedMode.PUBLIC -> tr(R.string.feed_empty_public)
+                                else -> tr(R.string.feed_empty_following)
                             }
                         )
                     }
@@ -240,7 +223,7 @@ fun FeedScreen(
                                 !ui.endReached -> OutlinedButton(
                                     onClick = { feedViewModel.loadMore() },
                                     shape = CircleShape
-                                ) { Text("Загрузить ещё") }
+                                ) { Text(tr(R.string.feed_load_more)) }
                             }
                         }
                     }
@@ -252,16 +235,16 @@ fun FeedScreen(
     pendingDelete?.let { post ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Удалить публикацию?") },
-            text = { Text("Публикация, комментарии, лайки и изображения будут удалены безвозвратно.") },
+            title = { Text(tr(R.string.feed_delete_title)) },
+            text = { Text(tr(R.string.feed_delete_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
                     feedViewModel.deletePost(post)
-                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+                }) { Text(tr(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Отмена") }
+                TextButton(onClick = { pendingDelete = null }) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
@@ -295,10 +278,10 @@ fun ComposePostSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text("Новая публикация", style = MaterialTheme.typography.headlineSmall)
+            Text(tr(R.string.feed_new_post_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Публикация создаётся из мобильного клиента Kittee Plus",
+                tr(R.string.feed_new_post_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -306,7 +289,7 @@ fun ComposePostSheet(
             OutlinedTextField(
                 value = body,
                 onValueChange = { body = it; error = null },
-                placeholder = { Text("Что нового?") },
+                placeholder = { Text(tr(R.string.feed_post_hint)) },
                 minLines = 4,
                 maxLines = 8,
                 shape = MaterialTheme.shapes.large,
@@ -320,7 +303,7 @@ fun ComposePostSheet(
                         Box(modifier = Modifier.size(96.dp)) {
                             AsyncImage(
                                 model = uri,
-                                contentDescription = "Выбранное изображение",
+                                contentDescription = tr(R.string.common_selected_image),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium)
                             )
@@ -334,7 +317,7 @@ fun ComposePostSheet(
                                     onClick = { uris = uris.filterIndexed { i, _ -> i != index } },
                                     modifier = Modifier.size(26.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Убрать изображение", modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.Close, contentDescription = tr(R.string.common_remove_image), modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -345,7 +328,7 @@ fun ComposePostSheet(
             OutlinedButton(
                 onClick = {
                     if (uris.size >= 4) {
-                        error = "Можно прикрепить не более 4 изображений"
+                        error = AppLocale.get(R.string.common_max_images)
                     } else {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
@@ -356,7 +339,7 @@ fun ComposePostSheet(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Прикрепить изображения (${uris.size}/4)")
+                Text(tr(R.string.common_attach_images, uris.size))
             }
             val err = error
             if (!err.isNullOrBlank()) {
@@ -392,9 +375,9 @@ fun ComposePostSheet(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text(if (uris.isNotEmpty()) "Загружаем и публикуем…" else "Публикуем…")
+                    Text(if (uris.isNotEmpty()) tr(R.string.common_publishing_upload) else tr(R.string.common_publishing))
                 } else {
-                    Text("Опубликовать")
+                    Text(tr(R.string.common_publish))
                 }
             }
         }
@@ -436,10 +419,10 @@ fun CommentsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Комментарии") },
+                title = { Text(tr(R.string.comments_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                     }
                 }
             )
@@ -461,7 +444,7 @@ fun CommentsScreen(
                         OutlinedTextField(
                             value = text,
                             onValueChange = { text = it; actionError = null },
-                            placeholder = { Text("Ваш комментарий…") },
+                            placeholder = { Text(tr(R.string.comments_hint)) },
                             shape = MaterialTheme.shapes.large,
                             maxLines = 4,
                             modifier = Modifier.weight(1f)
@@ -496,7 +479,7 @@ fun CommentsScreen(
                             } else {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.Send,
-                                    contentDescription = "Отправить комментарий",
+                                    contentDescription = tr(R.string.comments_send),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -530,11 +513,11 @@ fun CommentsScreen(
                 }
             }
             when {
-                loading -> KitteeLoading("Загружаем комментарии…")
-                error != null -> KitteeError(error ?: "Ошибка", onRetry = { scope.launch { reload() } })
+                loading -> KitteeLoading(tr(R.string.comments_loading))
+                error != null -> KitteeError(error ?: tr(R.string.common_error), onRetry = { scope.launch { reload() } })
                 comments.isEmpty() -> KitteeEmpty(
-                    title = "Комментариев пока нет",
-                    subtitle = "Будьте первым, кто ответит на публикацию"
+                    title = tr(R.string.comments_empty_title),
+                    subtitle = tr(R.string.comments_empty_subtitle)
                 )
                 else -> LazyColumn(
                     state = listState,
@@ -610,7 +593,7 @@ private fun CommentRow(
                         IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
                             Icon(
                                 Icons.Rounded.Delete,
-                                contentDescription = "Удалить комментарий",
+                                contentDescription = tr(R.string.comments_delete),
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -665,20 +648,20 @@ fun PublicProfileScreen(
                 title = { Text(user?.displayName?.ifBlank { null } ?: "@$username", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { reloadKey++ }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить профиль")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.common_refresh_profile))
                     }
                 }
             )
         }
     ) { padding ->
         when {
-            loading -> KitteeLoading("Загружаем профиль…", Modifier.padding(padding))
-            error != null -> KitteeError(error ?: "Ошибка", modifier = Modifier.padding(padding), onRetry = { reloadKey++ })
+            loading -> KitteeLoading(tr(R.string.profile_loading), Modifier.padding(padding))
+            error != null -> KitteeError(error ?: tr(R.string.common_error), modifier = Modifier.padding(padding), onRetry = { reloadKey++ })
             user != null -> {
                 val u = user!!
                 LazyColumn(
@@ -725,7 +708,7 @@ fun PublicProfileScreen(
                                 val registered = formatUtc(u.createdAt)
                                 if (registered.isNotBlank()) {
                                     Text(
-                                        "На Kittee с $registered",
+                                        tr(R.string.profile_on_kittee_since, registered),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -733,7 +716,7 @@ fun PublicProfileScreen(
                                 if (u.migratedFromKv) {
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        "Аккаунт был мигрирован из Kittee Videos",
+                                        tr(R.string.profile_migrated),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
@@ -744,9 +727,9 @@ fun PublicProfileScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceEvenly
                                 ) {
-                                    ProfileStat("Публикации", u.posts.asIntOrNull() ?: posts.size)
-                                    ProfileStat("Подписчики", u.followers.asIntOrNull() ?: 0)
-                                    ProfileStat("Подписки", u.following.asIntOrNull() ?: 0)
+                                    ProfileStat(tr(R.string.profile_posts), u.posts.asIntOrNull() ?: posts.size)
+                                    ProfileStat(tr(R.string.profile_followers), u.followers.asIntOrNull() ?: 0)
+                                    ProfileStat(tr(R.string.profile_following), u.following.asIntOrNull() ?: 0)
                                 }
                             }
                         }
@@ -754,8 +737,8 @@ fun PublicProfileScreen(
                     if (posts.isEmpty()) {
                         item {
                             KitteeEmpty(
-                                title = "Публикаций пока нет",
-                                subtitle = "Здесь появятся посты @${u.login ?: username}"
+                                title = tr(R.string.profile_no_posts_title),
+                                subtitle = tr(R.string.profile_no_posts_subtitle, u.login ?: username)
                             )
                         }
                     } else {

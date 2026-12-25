@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="splash_loading">Loading Kittee Plus…</string>
+    <string name="splash_checking_session">Checking session…</string>
+    <string name="main_new_post">Post</string>
+
+    <string name="legal_update_title">Documents updated</string>
+    <string name="legal_update_body">The privacy policy or terms of use have changed. Please review the updated documents.</string>
+    <string name="legal_doc_privacy">Privacy policy</string>
+    <string name="legal_doc_terms">Terms of use</string>
+    <string name="legal_update_ack">Got it</string>
+
+    <string name="common_badge">Profile badge</string>
+    <string name="common_banner">Profile banner</string>
+    <string name="common_change_banner">Change banner</string>
+    <string name="common_change_avatar">Change avatar</string>
+    <string name="common_delete_post">Delete post</string>
+    <string name="common_post_image">Post image</string>
+    <string name="common_unlike">Unlike</string>
+    <string name="common_like">Like</string>
+    <string name="common_comments">Comments</string>
+
+    <string name="crash_unknown_error">Unknown error</string>
+    <string name="crash_report_title">Kittee Plus — crash report</string>
+    <string name="crash_share_chooser">Share crash report</string>
+    <string name="crash_report_copied">Report copied</string>
+    <string name="crash_title">The app stopped</string>
+    <string name="crash_body">An unexpected error occurred. The report was saved on the device — you can send it to the developers to fix the issue faster.</string>
+    <string name="crash_stack_unavailable">Stack trace unavailable</string>
+    <string name="crash_restart">Restart</string>
+    <string name="crash_share">Share report</string>
+    <string name="crash_copy">Copy error</string>
+    <string name="crash_report_time">Time: %1$s</string>
+    <string name="crash_report_app">App: Kittee Plus %1$s</string>
+    <string name="crash_report_package">Package: %1$s</string>
+    <string name="crash_report_device">Device: %1$s</string>
+    <string name="crash_report_android">Android: %1$s</string>
+    <string name="crash_report_thread">Thread: %1$s</string>
+    <string name="crash_version_unknown">unknown</string>
+
+    <string name="app_session_expired">Session expired — please sign in again.</string>
+    <string name="app_server_no_token">Server did not issue a session token</string>
+    <string name="app_verify_sent_to">Verification email sent to %1$s</string>
+    <string name="app_verify_needed">Verify your email to sign in</string>
+    <string name="app_account_created">Account created! Signing in…</string>
+    <string name="app_verify_resent">Email sent again. Check your inbox.</string>
+    <string name="app_verify_not_confirmed">Email is not verified yet. The email was sent again.</string>
+    <string name="app_email_confirmed_signing_in">Email verified! Signing in…</string>
+    <string name="app_email_confirmed_sign_in">Email verified — sign in to your account.</string>
+    <string name="app_email_confirmed">Email verified.</string>
+</resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_instance_label">Инстанс: %1$s</string>
+    <string name="auth_client_label">Клиент %1$s</string>
+    <string name="auth_login_tab">Вход</string>
+    <string name="auth_register_tab">Регистрация</string>
+    <string name="auth_registration_disabled">Регистрация на этом инстансе отключена</string>
+    <string name="auth_terms_notice">Прочитайте условия использования перед тем как создать аккаунт</string>
+    <string name="auth_login_label">Логин или email</string>
+    <string name="auth_login_hint">Логин (3–32 символа, a-z, 0-9, _)</string>
+    <string name="auth_password">Пароль</string>
+    <string name="auth_password_hint">Пароль (минимум 8 символов)</string>
+    <string name="auth_show_password">Показать пароль</string>
+    <string name="auth_hide_password">Скрыть пароль</string>
+    <string name="auth_config_load_error">Не удалось получить конфиг инстанса: %1$s</string>
+    <string name="auth_email_invalid">Введите корректный email</string>
+    <string name="auth_login_invalid">Логин: 3–32 символа, только латиница, цифры и _</string>
+    <string name="auth_password_too_short">Пароль должен быть не короче 8 символов</string>
+    <string name="auth_enter_login_or_email">Введите логин или email</string>
+    <string name="auth_enter_password">Введите пароль</string>
+    <string name="auth_create_account">Создать аккаунт</string>
+    <string name="auth_sign_in">Войти</string>
+    <string name="auth_privacy">Конфиденциальность</string>
+    <string name="auth_terms">Условия использования</string>
+    <string name="verify_title">Подтвердите почту</string>
+    <string name="verify_body">Мы отправили письмо со ссылкой для подтверждения. Откройте ссылку на телефоне — приложение подтвердит почту автоматически (kitteeplus://verify?token=…). Либо откройте ссылку в браузере и вернитесь сюда.</string>
+    <string name="verify_account_email">Email аккаунта</string>
+    <string name="verify_last_requested">Последнее письмо запрошено: %1$s</string>
+    <string name="verify_resend">Отправить письмо ещё раз</string>
+    <string name="verify_confirmed_button">Я подтвердил(а) почту</string>
+    <string name="verify_back_to_login">Назад ко входу</string>
+    <string name="email_prompt_title">Укажите почту</string>
+    <string name="email_prompt_body">У аккаунта @%1$s не указана почта. Добавьте её, чтобы получать уведомления и восстанавливать доступ.</string>
+    <string name="email_save_and_send">Сохранить и отправить письмо</string>
+    <string name="email_logout">Выйти из аккаунта</string>
+    <string name="instances_manager_title">Менеджер инстансов</string>
+    <string name="instances_manager_subtitle">Официальный инстанс Kittee Plus подключён по умолчанию. Свои инстансы проверяются автоматически.</string>
+    <string name="instances_title">Инстансы</string>
+    <string name="instances_toast_selected">Инстанс: %1$s</string>
+    <string name="instances_config_load_error">Не удалось загрузить конфиг инстанса: %1$s</string>
+    <string name="instances_hide_form">Скрыть форму</string>
+    <string name="instances_add_custom">Добавить свой инстанс</string>
+    <string name="instances_name_label">Название (необязательно)</string>
+    <string name="instances_url_label">URL инстанса (https://…)</string>
+    <string name="instances_added">Инстанс добавлен</string>
+    <string name="instances_check_and_add">Проверить и добавить</string>
+    <string name="instances_official">официальный</string>
+    <string name="instances_remove">Удалить инстанс</string>
+</resources>

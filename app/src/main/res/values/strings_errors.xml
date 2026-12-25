@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="err_email_not_verified">Verify your email to sign in</string>
+    <string name="err_session_expired_short">Session expired — please sign in again</string>
+    <string name="err_account_banned">Account is blocked</string>
+    <string name="err_invalid_credentials">Wrong login or password</string>
+    <string name="err_email_taken">This email is already taken</string>
+    <string name="err_login_taken">This login is already taken</string>
+    <string name="err_username_taken">This username is already taken</string>
+    <string name="err_posts_mobile_only">Posting is only available in the mobile client</string>
+    <string name="err_posts_private">The user\'s posts are hidden</string>
+    <string name="err_profile_private">The user\'s profile is private</string>
+    <string name="err_chat_request_required">This user only accepts messages by request</string>
+    <string name="err_chat_request_pending">Chat request has not been accepted yet — you can write once it is accepted</string>
+    <string name="err_messages_disabled">This user has disabled direct messages</string>
+    <string name="err_forbidden_admin">Administrator rights are required</string>
+    <string name="err_cannot_remove_own_admin">You cannot remove administrator rights from yourself</string>
+    <string name="err_cannot_ban_self">You cannot block yourself</string>
+    <string name="err_invalid_banned_reason">Block reason must be at most 500 characters</string>
+    <string name="err_invalid_body">Post text must be 1 to 10,000 characters</string>
+    <string name="err_too_many_images">You can attach up to 4 images</string>
+    <string name="err_invalid_image">Image not found or already used</string>
+    <string name="err_invalid_status">Invalid status</string>
+    <string name="err_not_found">Not found — it may have been deleted</string>
+    <string name="err_server">Server error (%1$d)</string>
+    <string name="err_unexpected_format">Unexpected server response format</string>
+    <string name="err_unknown">Unknown error</string>
+    <string name="err_invalid_instance_url">The address must start with https:// or http://</string>
+    <string name="err_no_config">The server did not return a Kittee Plus configuration</string>
+    <string name="err_not_kittee_instance">This is not a Kittee Plus instance (service="%1$s", api_version="%2$s")</string>
+    <string name="err_network">No connection to the server. Check the internet and the instance address.</string>
+    <string name="err_read_image">Failed to read the image</string>
+    <string name="err_image_too_large">Image is too large (maximum 15 MB)</string>
+    <string name="err_no_image_id">The server did not return the uploaded image id</string>
+
+    <string name="err_account_muted">Account is muted: posting, commenting and messaging are unavailable</string>
+    <string name="err_account_muted_reason">Account is muted: %1$s</string>
+    <string name="err_account_muted_until">Account is muted until %1$s</string>
+    <string name="err_account_muted_reason_until">Account is muted: %1$s. Until %2$s</string>
+    <string name="err_cannot_mute_self">You cannot mute yourself</string>
+    <string name="err_cannot_delete_self">You cannot delete your own account</string>
+    <string name="err_invalid_muted_until">Mute end time must be in the future</string>
+    <string name="err_invalid_muted_reason">Mute reason must be at most 500 characters</string>
+    <string name="err_invalid_reason">Reason must be at most 500 characters</string>
+</resources>

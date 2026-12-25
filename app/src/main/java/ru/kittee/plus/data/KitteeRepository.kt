@@ -31,6 +31,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import ru.kittee.plus.R
+import ru.kittee.plus.ui.i18n.AppLocale
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.UUID
@@ -39,44 +41,66 @@ import java.util.concurrent.TimeUnit
 class ApiException(
     val status: Int,
     val serverMessage: String,
-    val code: String? = null
+    val code: String? = null,
+    val reason: String? = null,
+    val mutedUntil: String? = null
 ) : Exception(serverMessage)
 
 fun Throwable.userMessage(): String = when (this) {
     is ApiException -> when (code) {
-        "email_not_verified" -> "Подтвердите почту, чтобы войти"
-        "invalid_session" -> "Сессия истекла — войдите снова"
-        "account_banned" -> "Аккаунт заблокирован"
-        "invalid_credentials" -> "Неверный логин или пароль"
-        "email_taken" -> "Эта почта уже занята"
-        "login_taken" -> "Этот логин уже занят"
-        "username_taken" -> "Этот username уже занят"
-        "posts_mobile_only" -> "Публикация доступна только из мобильного клиента"
-        "posts_private" -> "Публикации пользователя скрыты"
-        "profile_private" -> "Профиль пользователя закрыт"
-        "chat_request_required" -> "Пользователь принимает сообщения только по запросу"
-        "chat_request_pending" -> "Запрос на чат ещё не принят — писать можно после принятия"
-        "messages_disabled" -> "Пользователь отключил личные сообщения"
-        "forbidden_admin" -> "Требуются права администратора"
-        "cannot_remove_own_admin" -> "Нельзя снять права администратора с самого себя"
-        "cannot_ban_self" -> "Нельзя заблокировать самого себя"
-        "invalid_banned_reason" -> "Причина блокировки — не длиннее 500 символов"
-        "invalid_body" -> "Текст публикации: от 1 до 10 000 символов"
-        "too_many_images" -> "Можно прикрепить не более 4 изображений"
-        "invalid_image" -> "Изображение не найдено или уже использовано"
-        "invalid_status" -> "Недопустимый статус"
-        "not_found" -> "Не найдено — возможно, уже удалено"
+        "email_not_verified" -> AppLocale.get(R.string.err_email_not_verified)
+        "invalid_session" -> AppLocale.get(R.string.err_session_expired_short)
+        "account_banned" -> AppLocale.get(R.string.err_account_banned)
+        "invalid_credentials" -> AppLocale.get(R.string.err_invalid_credentials)
+        "email_taken" -> AppLocale.get(R.string.err_email_taken)
+        "login_taken" -> AppLocale.get(R.string.err_login_taken)
+        "username_taken" -> AppLocale.get(R.string.err_username_taken)
+        "posts_mobile_only" -> AppLocale.get(R.string.err_posts_mobile_only)
+        "posts_private" -> AppLocale.get(R.string.err_posts_private)
+        "profile_private" -> AppLocale.get(R.string.err_profile_private)
+        "chat_request_required" -> AppLocale.get(R.string.err_chat_request_required)
+        "chat_request_pending" -> AppLocale.get(R.string.err_chat_request_pending)
+        "messages_disabled" -> AppLocale.get(R.string.err_messages_disabled)
+        "forbidden_admin" -> AppLocale.get(R.string.err_forbidden_admin)
+        "cannot_remove_own_admin" -> AppLocale.get(R.string.err_cannot_remove_own_admin)
+        "cannot_ban_self" -> AppLocale.get(R.string.err_cannot_ban_self)
+        "invalid_banned_reason" -> AppLocale.get(R.string.err_invalid_banned_reason)
+        "invalid_body" -> AppLocale.get(R.string.err_invalid_body)
+        "too_many_images" -> AppLocale.get(R.string.err_too_many_images)
+        "invalid_image" -> AppLocale.get(R.string.err_invalid_image)
+        "invalid_status" -> AppLocale.get(R.string.err_invalid_status)
+        "not_found" -> AppLocale.get(R.string.err_not_found)
+        "cannot_delete_self" -> AppLocale.get(R.string.err_cannot_delete_self)
+        "cannot_mute_self" -> AppLocale.get(R.string.err_cannot_mute_self)
+        "invalid_muted_until" -> AppLocale.get(R.string.err_invalid_muted_until)
+        "invalid_muted_reason" -> AppLocale.get(R.string.err_invalid_muted_reason)
+        "invalid_reason" -> AppLocale.get(R.string.err_invalid_reason)
+        "account_muted" -> mutedUserMessage()
         "invalid_instance" -> serverMessage
-        else -> serverMessage.ifBlank { "Ошибка сервера ($status)" }
+        else -> serverMessage.ifBlank { AppLocale.get(R.string.err_server, status) }
     }
-    is SerializationException -> "Неожиданный формат ответа сервера"
-    else -> message?.takeIf { it.isNotBlank() } ?: "Неизвестная ошибка"
+    is SerializationException -> AppLocale.get(R.string.err_unexpected_format)
+    else -> message?.takeIf { it.isNotBlank() } ?: AppLocale.get(R.string.err_unknown)
 }
 
-enum class FeedMode(val label: String) {
-    FOR_YOU("Лента"),
-    PUBLIC("Публичная"),
-    RECOMMENDATIONS("Рекомендации")
+private fun ApiException.mutedUserMessage(): String {
+    val reasonText = reason?.trim()?.takeIf { it.isNotEmpty() }
+    val untilText = mutedUntil?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+        formatUtc(raw).ifBlank { raw }
+    }
+    return when {
+        reasonText != null && untilText != null ->
+            AppLocale.get(R.string.err_account_muted_reason_until, reasonText, untilText)
+        reasonText != null -> AppLocale.get(R.string.err_account_muted_reason, reasonText)
+        untilText != null -> AppLocale.get(R.string.err_account_muted_until, untilText)
+        else -> AppLocale.get(R.string.err_account_muted)
+    }
+}
+
+enum class FeedMode(val labelRes: Int) {
+    FOR_YOU(R.string.feed_mode_for_you),
+    PUBLIC(R.string.feed_mode_public),
+    RECOMMENDATIONS(R.string.feed_mode_recommendations)
 }
 
 data class NotificationsPage(
@@ -165,7 +189,7 @@ class KitteeRepository(private val context: Context) {
     suspend fun fetchConfig(url: String): InstanceConfig {
         val clean = url.trim().trimEnd('/')
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
-            throw ApiException(0, "Адрес должен начинаться с https:// или http://", "invalid_instance")
+            throw ApiException(0, AppLocale.get(R.string.err_invalid_instance_url), "invalid_instance")
         }
         val request = Request.Builder()
             .url("$clean/config")
@@ -176,12 +200,12 @@ class KitteeRepository(private val context: Context) {
         val config = try {
             json.decodeFromJsonElement(InstanceConfig.serializer(), element)
         } catch (e: Exception) {
-            throw ApiException(0, "Сервер не вернул конфигурацию Kittee Plus", "invalid_instance")
+            throw ApiException(0, AppLocale.get(R.string.err_no_config), "invalid_instance")
         }
         if (config.service != "kitteeplus" || config.apiVersion != "v1") {
             throw ApiException(
                 0,
-                "Это не инстанс Kittee Plus (service=\"${config.service}\", api_version=\"${config.apiVersion}\")",
+                AppLocale.get(R.string.err_not_kittee_instance, config.service, config.apiVersion),
                 "invalid_instance"
             )
         }
@@ -218,14 +242,16 @@ class KitteeRepository(private val context: Context) {
                     val message = obj?.get("error")?.let { (it as? JsonPrimitive)?.contentOrNull }
                         ?: text.take(300).ifBlank { "HTTP ${response.code}" }
                     val code = obj?.get("code")?.let { (it as? JsonPrimitive)?.contentOrNull }
+                    val reason = obj?.get("reason")?.let { (it as? JsonPrimitive)?.contentOrNull }
+                    val mutedUntil = obj?.get("muted_until")?.let { (it as? JsonPrimitive)?.contentOrNull }
                     if (response.code == 401 && auth) onUnauthorized?.invoke()
-                    throw ApiException(response.code, message, code)
+                    throw ApiException(response.code, message, code, reason, mutedUntil)
                 }
             }
         } catch (e: ApiException) {
             throw e
         } catch (e: IOException) {
-            throw ApiException(0, "Нет соединения с сервером. Проверьте интернет и адрес инстанса.", null)
+            throw ApiException(0, AppLocale.get(R.string.err_network), null)
         }
     }
 
@@ -266,9 +292,9 @@ class KitteeRepository(private val context: Context) {
             resolver.openInputStream(uri)?.use { it.readBytes() }
         } catch (e: Exception) {
             null
-        } ?: throw ApiException(0, "Не удалось прочитать изображение", null)
+        } ?: throw ApiException(0, AppLocale.get(R.string.err_read_image), null)
         if (bytes.size > 15 * 1024 * 1024) {
-            throw ApiException(0, "Изображение слишком большое (максимум 15 МБ)", null)
+            throw ApiException(0, AppLocale.get(R.string.err_image_too_large), null)
         }
         val extension = when (mime) {
             "image/png" -> "png"
@@ -282,7 +308,7 @@ class KitteeRepository(private val context: Context) {
             .build()
         val builder = builderFor("/upload", auth = true).post(multipart)
         val result = execute(builder.build(), auth = true)
-        findId(result) ?: throw ApiException(0, "Сервер не вернул id загруженного изображения", null)
+        findId(result) ?: throw ApiException(0, AppLocale.get(R.string.err_no_image_id), null)
     }
 
     private fun findId(element: JsonElement?): Long? = when (element) {
@@ -304,9 +330,9 @@ class KitteeRepository(private val context: Context) {
             resolver.openInputStream(uri)?.use { it.readBytes() }
         } catch (e: Exception) {
             null
-        } ?: throw ApiException(0, "Не удалось прочитать изображение", null)
+        } ?: throw ApiException(0, AppLocale.get(R.string.err_read_image), null)
         if (bytes.size > 15 * 1024 * 1024) {
-            throw ApiException(0, "Изображение слишком большое (максимум 15 МБ)", null)
+            throw ApiException(0, AppLocale.get(R.string.err_image_too_large), null)
         }
         val extension = when (mime) {
             "image/png" -> "png"
@@ -618,7 +644,10 @@ class KitteeApi(private val repo: KitteeRepository) {
         bannedReason: String,
         verifica: Boolean,
         maxVerified: Boolean,
-        kitteeAccount: Boolean
+        kitteeAccount: Boolean,
+        isMuted: Boolean? = null,
+        mutedUntil: String? = null,
+        mutedReason: String? = null
     ): JsonElement {
         val body = buildJsonObject {
             put("is_admin", isAdmin)
@@ -628,9 +657,28 @@ class KitteeApi(private val repo: KitteeRepository) {
             put("verifica", verifica)
             put("maxed_verifica", maxVerified)
             put("kittee_account", kitteeAccount)
+            if (isMuted != null) {
+                put("is_muted", isMuted)
+                if (isMuted) {
+                    if (mutedUntil != null) put("muted_until", mutedUntil) else put("muted_until", JsonNull)
+                    put("muted_reason", mutedReason.orEmpty().trim())
+                }
+            }
         }
         return repo.request("PATCH", "/admin/users/$id", body)
     }
+
+    suspend fun adminRequestEmail(id: Long): JsonElement =
+        repo.request("POST", "/admin/users/$id/request-email")
+
+    suspend fun adminDeleteUser(id: Long): JsonElement =
+        repo.request("DELETE", "/admin/users/$id")
+
+    suspend fun adminHidePost(id: Long, reason: String): JsonElement =
+        repo.request("POST", "/admin/posts/$id/hide", buildJsonObject { put("reason", reason.trim()) })
+
+    suspend fun adminUnhidePost(id: Long): JsonElement =
+        repo.request("POST", "/admin/posts/$id/unhide")
 
     suspend fun adminPosts(
         q: String = "",

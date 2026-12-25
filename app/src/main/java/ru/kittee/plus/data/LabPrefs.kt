@@ -9,7 +9,8 @@ package ru.kittee.plus.data
 import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
-import java.util.Locale
+import ru.kittee.plus.R
+import ru.kittee.plus.ui.i18n.AppLocale
 import kotlin.math.roundToInt
 
 /**
@@ -24,6 +25,7 @@ import kotlin.math.roundToInt
 object LabPrefs {
     const val PREFS_NAME = "kittee_lab"
     const val KEY_THREE_D_EMOJI = "three_d_emoji_enabled"
+    const val KEY_FUN_HIDE_ALL_STRINGS = "fun_hide_all_strings"
 
     private const val FOUR_GB = 4L * 1024L * 1024L * 1024L
     // 8-гигабайтные устройства сообщают totalMem около 7.3–7.8 ГБ,
@@ -97,13 +99,22 @@ object LabPrefs {
 
     fun hasOverride(context: Context): Boolean = prefs(context).contains(KEY_THREE_D_EMOJI)
 
+    // «Забавные настройки»: скрыть все строки интерфейса вне Lab.
+
+    fun isHideAllStringsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_FUN_HIDE_ALL_STRINGS, false)
+
+    fun setHideAllStringsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_FUN_HIDE_ALL_STRINGS, enabled).apply()
+    }
+
     fun formatRam(bytes: Long): String {
-        if (bytes <= 0L) return "неизвестно"
+        if (bytes <= 0L) return AppLocale.get(R.string.lab_ram_unknown)
         val gb = bytes / (1024.0 * 1024.0 * 1024.0)
         return if (gb >= 10.0) {
-            "${gb.roundToInt()} ГБ"
+            AppLocale.get(R.string.lab_ram_gb_int, gb.roundToInt())
         } else {
-            String.format(Locale.US, "%.1f ГБ", gb)
+            AppLocale.get(R.string.lab_ram_gb_decimal, gb)
         }
     }
 }

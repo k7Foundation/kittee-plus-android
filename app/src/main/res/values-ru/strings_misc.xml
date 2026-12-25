@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="splash_loading">Загружаем Kittee Plus…</string>
+    <string name="splash_checking_session">Проверяем сессию…</string>
+    <string name="main_new_post">Пост</string>
+
+    <string name="legal_update_title">Документы обновлены</string>
+    <string name="legal_update_body">Политика конфиденциальности или условия использования были изменены. Пожалуйста, ознакомьтесь с обновлёнными документами.</string>
+    <string name="legal_doc_privacy">Политика конфиденциальности</string>
+    <string name="legal_doc_terms">Условия использования</string>
+    <string name="legal_update_ack">Понятно</string>
+
+    <string name="common_badge">Значок профиля</string>
+    <string name="common_banner">Баннер профиля</string>
+    <string name="common_change_banner">Изменить баннер</string>
+    <string name="common_change_avatar">Изменить аватар</string>
+    <string name="common_delete_post">Удалить публикацию</string>
+    <string name="common_post_image">Изображение публикации</string>
+    <string name="common_unlike">Убрать лайк</string>
+    <string name="common_like">Нравится</string>
+    <string name="common_comments">Комментарии</string>
+
+    <string name="crash_unknown_error">Неизвестная ошибка</string>
+    <string name="crash_report_title">Kittee Plus — отчёт о сбое</string>
+    <string name="crash_share_chooser">Отправить отчёт о сбое</string>
+    <string name="crash_report_copied">Отчёт скопирован</string>
+    <string name="crash_title">Приложение остановилось</string>
+    <string name="crash_body">Произошла непредвиденная ошибка. Отчёт сохранён на устройстве — его можно отправить разработчикам, чтобы быстрее починить проблему.</string>
+    <string name="crash_stack_unavailable">Стектрейс недоступен</string>
+    <string name="crash_restart">Перезапустить</string>
+    <string name="crash_share">Отправить отчёт</string>
+    <string name="crash_copy">Скопировать ошибку</string>
+    <string name="crash_report_time">Время: %1$s</string>
+    <string name="crash_report_app">Приложение: Kittee Plus %1$s</string>
+    <string name="crash_report_package">Пакет: %1$s</string>
+    <string name="crash_report_device">Устройство: %1$s</string>
+    <string name="crash_report_android">Android: %1$s</string>
+    <string name="crash_report_thread">Поток: %1$s</string>
+    <string name="crash_version_unknown">неизвестно</string>
+
+    <string name="app_session_expired">Сессия истекла — войдите снова.</string>
+    <string name="app_server_no_token">Сервер не выдал токен сессии</string>
+    <string name="app_verify_sent_to">Письмо для подтверждения отправлено на %1$s</string>
+    <string name="app_verify_needed">Подтвердите почту, чтобы войти в аккаунт</string>
+    <string name="app_account_created">Аккаунт создан! Выполняем вход…</string>
+    <string name="app_verify_resent">Письмо отправлено повторно. Проверьте почту.</string>
+    <string name="app_verify_not_confirmed">Почта ещё не подтверждена. Письмо отправлено повторно.</string>
+    <string name="app_email_confirmed_signing_in">Почта подтверждена! Выполняем вход…</string>
+    <string name="app_email_confirmed_sign_in">Почта подтверждена — войдите в аккаунт.</string>
+    <string name="app_email_confirmed">Почта подтверждена.</string>
+</resources>

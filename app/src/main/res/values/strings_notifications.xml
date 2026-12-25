@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_title">Notifications</string>
+    <string name="notif_connected">Online · unread: %1$d</string>
+    <string name="notif_connecting">Connecting…</string>
+    <string name="notif_mark_all">Mark all read</string>
+    <string name="notif_refresh">Refresh notifications</string>
+    <string name="notif_loading">Loading notifications…</string>
+    <string name="notif_empty_title">No notifications</string>
+    <string name="notif_empty_subtitle">Likes, comments and new followers will appear here</string>
+
+    <string name="notif_someone">Someone</string>
+    <string name="notif_like_post">%1$s liked your post</string>
+    <string name="notif_like_photos">%1$s liked your photos</string>
+    <string name="notif_comment_post">%1$s commented on your post: %2$s</string>
+    <string name="notif_follow_user">%1$s started following you</string>
+    <string name="notif_post_hidden">%1$s hid your post: %2$s</string>
+    <string name="notif_post_hidden_no_reason">%1$s hid your post</string>
+    <string name="notif_request_email">%1$s asked you to add an email. Add and verify it in Profile.</string>
+    <string name="notif_default">New notification</string>
+</resources>

@@ -76,6 +76,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import ru.kittee.plus.R
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.formatUtc
 import ru.kittee.plus.data.userMessage
@@ -84,6 +85,8 @@ import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.components.InfoBanner
 import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.ProfileHeader
+import ru.kittee.plus.ui.i18n.AppLocale
+import ru.kittee.plus.ui.i18n.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,7 +126,7 @@ fun ProfileScreen(
                 try {
                     api.uploadAvatar(uri)
                     app.refreshMe()
-                    Toast.makeText(context, "Аватар обновлён", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, AppLocale.get(R.string.profile_avatar_updated), Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
                 } finally {
@@ -142,7 +145,7 @@ fun ProfileScreen(
                 try {
                     api.uploadBanner(uri)
                     app.refreshMe()
-                    Toast.makeText(context, "Баннер обновлён", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, AppLocale.get(R.string.profile_banner_updated), Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
                 } finally {
@@ -168,7 +171,7 @@ fun ProfileScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Профиль")
+                        Text(tr(R.string.profile_title))
                         Text(
                             "@${me.login ?: "unknown"}",
                             style = MaterialTheme.typography.labelSmall,
@@ -178,7 +181,7 @@ fun ProfileScreen(
                 },
                 actions = {
                     IconButton(onClick = { app.refreshMe() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить профиль")
+                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.common_refresh_profile))
                     }
                 }
             )
@@ -217,7 +220,7 @@ fun ProfileScreen(
                             }
                             labTaps >= 5 -> Toast.makeText(
                                 context,
-                                "До Lab ещё ${10 - labTaps} нажатий",
+                                AppLocale.get(R.string.profile_lab_toast, 10 - labTaps),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -267,7 +270,7 @@ fun ProfileScreen(
                     val registeredAt = formatUtc(me.createdAt)
                     if (registeredAt.isNotBlank()) {
                         Text(
-                            "На Kittee с $registeredAt",
+                            tr(R.string.profile_on_kittee_since, registeredAt),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -276,7 +279,7 @@ fun ProfileScreen(
                     if (me.kv || me.originalKvUser || me.accountMigrated) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Аккаунт был мигрирован из Kittee Videos",
+                            tr(R.string.profile_migrated),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -297,7 +300,7 @@ fun ProfileScreen(
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
                             ) {
                                 Text(
-                                    "Почта не подтверждена",
+                                    tr(R.string.profile_email_not_verified),
                                     style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
@@ -306,8 +309,8 @@ fun ProfileScreen(
                     }
 
                     val chips = buildList {
-                        if (me.isAdmin && badgeUrls.isEmpty()) add("Администратор")
-                        if (me.isBot) add("Бот" + (me.botKind?.let { " · $it" } ?: ""))
+                        if (me.isAdmin && badgeUrls.isEmpty()) add(tr(R.string.profile_role_admin))
+                        if (me.isBot) add(tr(R.string.profile_role_bot) + (me.botKind?.let { " · $it" } ?: ""))
                     }
                     if (chips.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
@@ -345,17 +348,17 @@ fun ProfileScreen(
                 onClick = { showEditName = true },
                 shape = CircleShape,
                 modifier = Modifier.weight(1f)
-            ) { Text("Имя") }
+            ) { Text(tr(R.string.profile_action_name)) }
             OutlinedButton(
                 onClick = { showEditEmail = true },
                 shape = CircleShape,
                 modifier = Modifier.weight(1f)
-            ) { Text("Почта") }
+            ) { Text(tr(R.string.profile_action_email)) }
             OutlinedButton(
                 onClick = { showChangePassword = true },
                 shape = CircleShape,
                 modifier = Modifier.weight(1f)
-            ) { Text("Пароль") }
+            ) { Text(tr(R.string.profile_action_password)) }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -370,51 +373,51 @@ fun ProfileScreen(
                 if (me.isAdmin) {
                     ProfileMenuItem(
                         icon = Icons.Rounded.AdminPanelSettings,
-                        title = "Админ-панель",
-                        subtitle = "Обзор, пользователи, посты и жалобы",
+                        title = tr(R.string.profile_menu_admin_title),
+                        subtitle = tr(R.string.profile_menu_admin_subtitle),
                         onClick = onOpenAdmin
                     )
                     ProfileMenuDivider()
                 }
                 ProfileMenuItem(
                     icon = Icons.Rounded.Lock,
-                    title = "Конфиденциальность",
-                    subtitle = "Кто может писать, комментировать и видеть посты",
+                    title = tr(R.string.profile_menu_privacy_title),
+                    subtitle = tr(R.string.profile_menu_privacy_subtitle),
                     onClick = onOpenPrivacy
                 )
                 ProfileMenuDivider()
                 ProfileMenuItem(
                     icon = Icons.Rounded.Key,
-                    title = "MCP-токены",
-                    subtitle = "Доступ для MCP-клиентов и AI-агентов",
+                    title = tr(R.string.profile_menu_mcp_title),
+                    subtitle = tr(R.string.profile_menu_mcp_subtitle),
                     onClick = onOpenMcp
                 )
                 ProfileMenuDivider()
                 ProfileMenuItem(
                     icon = Icons.Rounded.SmartToy,
-                    title = "Боты",
-                    subtitle = "Создание ботов mcp и regular",
+                    title = tr(R.string.profile_menu_bots_title),
+                    subtitle = tr(R.string.profile_menu_bots_subtitle),
                     onClick = onOpenBots
                 )
                 ProfileMenuDivider()
                 ProfileMenuItem(
                     icon = Icons.Rounded.Public,
-                    title = "Инстансы",
-                    subtitle = "Официальный сервер и свои инстансы",
+                    title = tr(R.string.profile_menu_instances_title),
+                    subtitle = tr(R.string.profile_menu_instances_subtitle),
                     onClick = onOpenInstances
                 )
                 ProfileMenuDivider()
                 ProfileMenuItem(
                     icon = Icons.Rounded.Description,
-                    title = "Документы и лицензия",
-                    subtitle = "Политика, условия AGPL-3.0",
+                    title = tr(R.string.profile_menu_legal_title),
+                    subtitle = tr(R.string.profile_menu_legal_subtitle),
                     onClick = onOpenLegal
                 )
                 ProfileMenuDivider()
                 ProfileMenuItem(
                     icon = Icons.Rounded.Logout,
-                    title = "Выйти",
-                    subtitle = "Удалить токен сессии с устройства",
+                    title = tr(R.string.profile_menu_logout_title),
+                    subtitle = tr(R.string.profile_menu_logout_subtitle),
                     tint = MaterialTheme.colorScheme.error,
                     onClick = {
                         app.logout()
@@ -430,18 +433,18 @@ fun ProfileScreen(
 
     if (showEditName) {
         InputDialog(
-            title = "Отображаемое имя",
+            title = tr(R.string.profile_display_name_title),
             initial = me.displayName.orEmpty(),
-            label = "Имя (1–64 символа)",
-            confirmText = "Сохранить",
+            label = tr(R.string.profile_display_name_label),
+            confirmText = tr(R.string.common_save),
             onDismiss = { showEditName = false },
             onConfirm = { value, done ->
                 if (value.trim().isEmpty() || value.trim().length > 64) {
-                    done(Result.failure(IllegalArgumentException("Имя должно быть от 1 до 64 символов")))
+                    done(Result.failure(IllegalArgumentException(AppLocale.get(R.string.profile_display_name_error))))
                 } else {
                     app.updateDisplayName(value.trim()) { result ->
                         result.onSuccess {
-                            Toast.makeText(context, "Имя обновлено", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, AppLocale.get(R.string.profile_name_updated), Toast.LENGTH_SHORT).show()
                             showEditName = false
                         }
                         done(result)
@@ -453,19 +456,19 @@ fun ProfileScreen(
 
     if (showEditEmail) {
         InputDialog(
-            title = "Почта",
+            title = tr(R.string.profile_email_dialog_title),
             initial = me.email.orEmpty(),
-            label = "Email",
-            confirmText = "Отправить письмо",
+            label = tr(R.string.profile_email_label),
+            confirmText = tr(R.string.profile_send_email),
             onDismiss = { showEditEmail = false },
             onConfirm = { value, done ->
                 val email = value.trim()
                 if (!email.contains("@") || !email.contains(".")) {
-                    done(Result.failure(IllegalArgumentException("Введите корректный email")))
+                    done(Result.failure(IllegalArgumentException(AppLocale.get(R.string.profile_email_invalid))))
                 } else {
                     app.changeEmail(email) { result ->
                         result.onSuccess {
-                            Toast.makeText(context, "Письмо для подтверждения отправлено", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, AppLocale.get(R.string.profile_email_sent), Toast.LENGTH_LONG).show()
                             showEditEmail = false
                         }
                         done(result)
@@ -482,13 +485,13 @@ fun ProfileScreen(
         var busy by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { if (!busy) showChangePassword = false },
-            title = { Text("Сменить пароль") },
+            title = { Text(tr(R.string.profile_change_password_title)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = current,
                         onValueChange = { current = it; error = null },
-                        label = { Text("Текущий пароль") },
+                        label = { Text(tr(R.string.profile_current_password)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
@@ -497,7 +500,7 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = next,
                         onValueChange = { next = it; error = null },
-                        label = { Text("Новый пароль (от 8 символов)") },
+                        label = { Text(tr(R.string.profile_new_password)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
@@ -513,15 +516,15 @@ fun ProfileScreen(
                 TextButton(
                     onClick = {
                         if (current.isBlank()) {
-                            error = "Введите текущий пароль"
+                            error = AppLocale.get(R.string.profile_current_password_required)
                         } else if (next.length < 8) {
-                            error = "Новый пароль должен быть не короче 8 символов"
+                            error = AppLocale.get(R.string.profile_new_password_short)
                         } else {
                             busy = true
                             app.changePassword(current, next) { result ->
                                 busy = false
                                 result.onSuccess {
-                                    Toast.makeText(context, "Пароль изменён", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, AppLocale.get(R.string.profile_password_changed), Toast.LENGTH_SHORT).show()
                                     showChangePassword = false
                                 }.onFailure { error = it.userMessage() }
                             }
@@ -533,11 +536,11 @@ fun ProfileScreen(
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text("Изменить")
+                    Text(tr(R.string.common_edit))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showChangePassword = false }, enabled = !busy) { Text("Отмена") }
+                TextButton(onClick = { showChangePassword = false }, enabled = !busy) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
@@ -594,7 +597,7 @@ private fun InputDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Отмена") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(tr(R.string.common_cancel)) }
         }
     )
 }
