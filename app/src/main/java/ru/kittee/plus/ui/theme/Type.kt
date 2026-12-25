@@ -6,12 +6,10 @@
 
 package ru.kittee.plus.ui.theme
 
-import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.fonts.Font as PlatformFont
 import android.graphics.fonts.FontFamily as PlatformFontFamily
-import android.os.Build
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -22,13 +20,14 @@ import androidx.compose.ui.unit.sp
  * Два вариативных шрифта Kittee:
  *  - латиница / английский — Google Sans Flex с осью ROND = 100 («Rond 100»);
  *  - кириллица / русский — Roboto Flex (в Google Sans Flex нет кириллических глифов);
- *  - эмодзи — Noto 3D Emoji (только на Android 17 QPR1+ / API 37+, где система
- *    поддерживает 3D bitmap-шрифт; на остальных устройствах, включая Samsung
- *    с One UI и Android 16, используется системный Noto Color Emoji).
+ *  - эмодзи — по умолчанию системный Noto Color Emoji; Noto 3D Emoji подключается
+ *    только когда это разрешено настройками Lab (8 ГБ+ автоматически, больше 4 ГБ —
+ *    вручную) и только если шрифт удалось загрузить.
  *
  * Шрифты собираются в один [Typeface] через [Typeface.CustomFallbackBuilder]:
  * Android берёт глифы из Google Sans Flex, для кириллицы переключается на Roboto Flex,
- * а для эмодзи — на Noto 3D Emoji. Начертание задаётся осью `wght` вариативного шрифта.
+ * а для эмодзи — на Noto 3D Emoji (если он включён) или системный fallback.
+ * Начертание задаётся осью `wght` вариативного шрифта.
  */
 private const val GOOGLE_SANS_FLEX_ASSET = "fonts/GoogleSansFlex.ttf"
 private const val ROBOTO_FLEX_ASSET = "fonts/RobotoFlex.ttf"
@@ -60,27 +59,19 @@ private fun kitteeTypeface(
         .build()
 }
 
-private class KitteeFontFamilies(context: Context) {
+private class KitteeFontFamilies(context: Context, useThreeDEmoji: Boolean) {
     private val appContext = context.applicationContext
     private val cache = mutableMapOf<Int, FontFamily>()
 
-    // Noto 3D Emoji — bitmap-шрифт, который поддерживается только Android 17 QPR1+ (API 37+).
-    // На более старых Android и на low-RAM устройствах его загрузка/рендеринг может ронять
-    // приложение (SIGABRT/нехватка памяти), поэтому там остаётся системный Noto Color Emoji.
+    // Noto 3D Emoji — тяжёлый bitmap-шрифт (~35 МБ). Подключается только по явному
+    // разрешению (Lab / 8 ГБ+ ОЗУ), а не на каждом устройстве. Если шрифт не загрузился,
+    // остаётся системный Noto Color Emoji через setSystemFallback("sans-serif").
     private val emojiFamily: PlatformFontFamily? by lazy {
-        if (!supportsNoto3D(appContext)) return@lazy null
+        if (!useThreeDEmoji) return@lazy null
         runCatching {
             val emojiFont = PlatformFont.Builder(appContext.assets, NOTO_3D_EMOJI_ASSET).build()
             PlatformFontFamily.Builder(emojiFont).build()
         }.getOrNull()
-    }
-
-    private fun supportsNoto3D(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 37) return false
-        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        if (activityManager?.isLowRamDevice == true) return false
-        if (activityManager != null && activityManager.memoryClass < 256) return false
-        return true
     }
 
     fun forWeight(weight: FontWeight): FontFamily {
@@ -92,8 +83,8 @@ private class KitteeFontFamilies(context: Context) {
     }
 }
 
-fun kitteeTypography(context: Context): Typography {
-    val families = KitteeFontFamilies(context)
+fun kitteeTypography(context: Context, useThreeDEmoji: Boolean = false): Typography {
+    val families = KitteeFontFamilies(context, useThreeDEmoji)
 
     fun style(
         weight: FontWeight,

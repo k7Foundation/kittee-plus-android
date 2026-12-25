@@ -6,11 +6,13 @@
 
 package ru.kittee.plus.ui.screens
 
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,6 +95,7 @@ fun ProfileScreen(
     onOpenBots: () -> Unit,
     onOpenInstances: () -> Unit,
     onOpenLegal: () -> Unit,
+    onOpenLab: () -> Unit,
     onLoggedOut: () -> Unit
 ) {
     val me = state.me
@@ -101,6 +106,9 @@ fun ProfileScreen(
     var showChangePassword by remember { mutableStateOf(false) }
     var avatarBusy by remember { mutableStateOf(false) }
     var bannerBusy by remember { mutableStateOf(false) }
+    // Секретный жест: 10 быстрых нажатий на шапку профиля открывают Kittee Lab.
+    var labTaps by remember { mutableIntStateOf(0) }
+    var lastLabTapAt by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) { app.refreshMe() }
 
@@ -180,7 +188,31 @@ fun ProfileScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastLabTapAt > 1500L) labTaps = 0
+                        lastLabTapAt = now
+                        labTaps += 1
+                        when {
+                            labTaps >= 10 -> {
+                                labTaps = 0
+                                lastLabTapAt = 0L
+                                onOpenLab()
+                            }
+                            labTaps >= 5 -> Toast.makeText(
+                                context,
+                                "До Lab ещё ${10 - labTaps} нажатий",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+            ) {
                 ProfileHeader(
                     name = name,
                     avatarUrl = me.avatarUrl,

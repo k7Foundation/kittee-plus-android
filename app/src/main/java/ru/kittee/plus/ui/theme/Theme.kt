@@ -6,6 +6,7 @@
 
 package ru.kittee.plus.ui.theme
 
+import android.content.SharedPreferences
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,9 +18,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import ru.kittee.plus.data.LabPrefs
 
 /** Формы M3 Expressive: крупные скругления для акцентных поверхностей. */
 val KitteeShapes = Shapes(
@@ -37,10 +41,23 @@ fun KitteePlusTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    // Тема подписана на настройку 3D-эмодзи из Lab: переключатель в Lab сразу
+    // пересобирает типографику, без перезапуска приложения.
+    val prefs = remember(context) { LabPrefs.prefs(context) }
+    val use3DEmoji = remember(context) { mutableStateOf(LabPrefs.isThreeDEmojiEnabled(context)) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == LabPrefs.KEY_THREE_D_EMOJI) {
+                use3DEmoji.value = LabPrefs.isThreeDEmojiEnabled(context)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     // Любая ошибка загрузки кастомных шрифтов на конкретном устройстве/OEM не должна
     // ронять приложение — в этом случае откатываемся на стандартную типографику Material.
-    val typography = remember(context) {
-        runCatching { kitteeTypography(context) }.getOrDefault(Typography())
+    val typography = remember(context, use3DEmoji.value) {
+        runCatching { kitteeTypography(context, use3DEmoji.value) }.getOrDefault(Typography())
     }
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {

@@ -118,7 +118,8 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
                 onOpenMcp = { navController.navigate("mcp") },
                 onOpenBots = { navController.navigate("bots") },
                 onOpenInstances = { navController.navigate("instances") },
-                onOpenLegal = { navController.navigate("legal") }
+                onOpenLegal = { navController.navigate("legal") },
+                onOpenLab = { navController.navigate("lab") }
             )
         }
         composable(
@@ -187,6 +188,9 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
                 onOpenDocument = { docId -> navController.navigate("legal/${Uri.encode(docId)}") }
             )
         }
+        composable("lab") {
+            LabScreen(onBack = { navController.popBackStack() })
+        }
         composable(
             route = "legal/{docId}",
             arguments = listOf(navArgument("docId") { type = NavType.StringType })
@@ -226,7 +230,8 @@ private fun MainTabs(
     onOpenMcp: () -> Unit,
     onOpenBots: () -> Unit,
     onOpenInstances: () -> Unit,
-    onOpenLegal: () -> Unit
+    onOpenLegal: () -> Unit,
+    onOpenLab: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showComposer by rememberSaveable { mutableStateOf(false) }
@@ -306,6 +311,7 @@ private fun MainTabs(
                     onOpenBots = onOpenBots,
                     onOpenInstances = onOpenInstances,
                     onOpenLegal = onOpenLegal,
+                    onOpenLab = onOpenLab,
                     onLoggedOut = {}
                 )
             }
