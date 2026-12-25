@@ -39,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
@@ -528,32 +529,6 @@ fun ProfileScreen(
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
-                        ListItem(
-                            headlineContent = {
-                                Text(
-                                    tr(R.string.amoled_title),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    tr(R.string.amoled_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            trailingContent = {
-                                var amoled by remember { mutableStateOf(AppSettings.isAmoledEnabled(context)) }
-                                Switch(
-                                    checked = amoled,
-                                    onCheckedChange = { value ->
-                                        amoled = value
-                                        AppSettings.setAmoledEnabled(context, value)
-                                    }
-                                )
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                        )
                         ProfileMenuDivider()
                         ProfileMenuItem(
                             icon = Icons.Rounded.Edit,
@@ -637,6 +612,45 @@ fun ProfileScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    tr(R.string.amoled_title),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    tr(R.string.amoled_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            leadingContent = {
+                                Surface(
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.DarkMode, contentDescription = null, modifier = Modifier.size(22.dp))
+                                    }
+                                }
+                            },
+                            trailingContent = {
+                                var amoled by remember { mutableStateOf(AppSettings.isAmoledEnabled(context)) }
+                                Switch(
+                                    checked = amoled,
+                                    onCheckedChange = { value ->
+                                        amoled = value
+                                        AppSettings.setAmoledEnabled(context, value)
+                                    }
+                                )
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                        )
+                        ProfileMenuDivider()
                         if (isAdmin) {
                             ProfileMenuItem(
                                 icon = Icons.Rounded.AdminPanelSettings,

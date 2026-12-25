@@ -348,16 +348,11 @@ fun LabScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.width(4.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            stringResource(R.string.tab_layout_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.tab_layout_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         stringResource(R.string.tab_layout_subtitle),
@@ -370,24 +365,24 @@ fun LabScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TabLayoutOption(
-                            value = LabPrefs.TAB_LAYOUT_REGULAR,
                             selected = tabLayout == LabPrefs.TAB_LAYOUT_REGULAR,
                             title = stringResource(R.string.tab_layout_regular),
                             subtitle = stringResource(R.string.tab_layout_regular_subtitle),
                             onClick = {
                                 LabPrefs.setTabLayout(context, LabPrefs.TAB_LAYOUT_REGULAR)
                                 tabLayout = LabPrefs.TAB_LAYOUT_REGULAR
-                            }
+                            },
+                            modifier = Modifier.weight(1f)
                         )
                         TabLayoutOption(
-                            value = LabPrefs.TAB_LAYOUT_FLOATING,
                             selected = tabLayout == LabPrefs.TAB_LAYOUT_FLOATING,
                             title = stringResource(R.string.tab_layout_floating),
                             subtitle = stringResource(R.string.tab_layout_floating_subtitle),
                             onClick = {
                                 LabPrefs.setTabLayout(context, LabPrefs.TAB_LAYOUT_FLOATING)
                                 tabLayout = LabPrefs.TAB_LAYOUT_FLOATING
-                            }
+                            },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     Spacer(Modifier.height(14.dp))
@@ -401,19 +396,17 @@ fun LabScreen(onBack: () -> Unit) {
 
 @Composable
 private fun TabLayoutOption(
-    value: String,
     selected: Boolean,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(4.dp)
+        modifier = modifier.clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(12.dp).fillMaxWidth(),
@@ -439,56 +432,79 @@ private fun TabLayoutOption(
 @Composable
 private fun TabLayoutPreview(layout: String) {
     val floating = layout == LabPrefs.TAB_LAYOUT_FLOATING
+    val container = if (floating) MaterialTheme.colorScheme.surfaceContainerHigh
+    else MaterialTheme.colorScheme.surfaceContainer
     Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().height(70.dp)
+        shape = if (floating) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
+        color = container,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (floating) 12.dp else 0.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (floating) 60.dp else 72.dp)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PreviewTab(icon = Icons.Rounded.Home, selected = true)
-            PreviewTab(icon = Icons.Rounded.Chat, selected = false)
-            PreviewTab(icon = Icons.Rounded.Notifications, selected = false)
-            PreviewTab(icon = Icons.Rounded.Person, selected = false)
-            if (!floating) {
-                NewPostPreview()
-            } else {
-                NewPostPreview(small = true)
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PreviewTab(Icons.Rounded.Home, stringResource(R.string.feed_title), selected = true, showLabel = !floating)
+                PreviewTab(Icons.Rounded.Chat, stringResource(R.string.chats_title), selected = false, showLabel = !floating)
             }
-            PreviewTab(icon = Icons.Rounded.Home, selected = false)
-            PreviewTab(icon = Icons.Rounded.Chat, selected = false)
-            PreviewTab(icon = Icons.Rounded.Notifications, selected = false)
-            PreviewTab(icon = Icons.Rounded.Person, selected = false)
+            NewPostPreview(small = floating)
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PreviewTab(Icons.Rounded.Notifications, stringResource(R.string.notif_title), selected = false, showLabel = !floating)
+                PreviewTab(Icons.Rounded.Person, stringResource(R.string.profile_title), selected = false, showLabel = !floating)
+            }
         }
     }
 }
 
 @Composable
-private fun PreviewTab(icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(20.dp)
-    )
+private fun PreviewTab(icon: ImageVector, label: String, selected: Boolean, showLabel: Boolean) {
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
+        if (showLabel) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = tint,
+                maxLines = 1
+            )
+        }
+    }
 }
 
 @Composable
 private fun NewPostPreview(small: Boolean = false) {
     Surface(
-        shape = androidx.compose.foundation.shape.CircleShape,
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.size(if (small) 40.dp else 48.dp)
+        modifier = Modifier.size(if (small) 42.dp else 52.dp)
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Add,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }
 

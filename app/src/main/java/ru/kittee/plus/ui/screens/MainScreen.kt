@@ -551,28 +551,46 @@ private fun RegularBottomBar(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(72.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(76.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                tabs.forEachIndexed { index, tab ->
+                tabs.take(2).forEachIndexed { index, tab ->
+                    MainBottomTabItem(
+                        tab = tab,
+                        selected = selectedTab == index,
+                        onClick = { onTabClick(index) },
+                        badge = null,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            NewPostButton(onClick = onNewPost)
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.drop(2).forEachIndexed { offset, tab ->
+                    val index = offset + 2
                     MainBottomTabItem(
                         tab = tab,
                         selected = selectedTab == index,
                         onClick = { onTabClick(index) },
                         badge = if (index == 2 && notifications > 0) {
                             if (notifications > 99) "99+" else notifications.toString()
-                        } else null
+                        } else null,
+                        modifier = Modifier.weight(1f)
                     )
                 }
-            }
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                NewPostButton(onClick = onNewPost)
             }
         }
     }
@@ -595,26 +613,44 @@ private fun FloatingBottomBar(
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            tabs.forEachIndexed { index, tab ->
-                FloatingBottomTabItem(
-                    tab = tab,
-                    selected = selectedTab == index,
-                    onClick = { onTabClick(index) },
-                    badge = if (index == 2 && notifications > 0) {
-                        if (notifications > 99) "99+" else notifications.toString()
-                    } else null
-                )
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.take(2).forEachIndexed { index, tab ->
+                    FloatingBottomTabItem(
+                        tab = tab,
+                        selected = selectedTab == index,
+                        onClick = { onTabClick(index) },
+                        badge = null
+                    )
+                }
             }
-        }
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
             NewPostButton(onClick = onNewPost, small = true)
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.drop(2).forEachIndexed { offset, tab ->
+                    val index = offset + 2
+                    FloatingBottomTabItem(
+                        tab = tab,
+                        selected = selectedTab == index,
+                        onClick = { onTabClick(index) },
+                        badge = if (index == 2 && notifications > 0) {
+                            if (notifications > 99) "99+" else notifications.toString()
+                        } else null
+                    )
+                }
+            }
         }
     }
 }
@@ -625,13 +661,14 @@ private fun MainBottomTabItem(
     tab: MainTab,
     selected: Boolean,
     onClick: () -> Unit,
-    badge: String? = null
+    badge: String? = null,
+    modifier: Modifier = Modifier
 ) {
     val iconColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
-        Modifier
+        modifier
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -668,7 +705,7 @@ private fun FloatingBottomTabItem(
     val iconColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         Modifier
-            .size(52.dp)
+            .size(48.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -690,13 +727,14 @@ private fun NewPostButton(onClick: () -> Unit, small: Boolean = false) {
     Button(
         onClick = onClick,
         shape = CircleShape,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
         modifier = Modifier
-            .size(if (small) 44.dp else 56.dp)
+            .size(if (small) 48.dp else 56.dp)
     ) {
         Icon(
             imageVector = Icons.Rounded.Add,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp)
+            contentDescription = tr(R.string.main_new_post),
+            modifier = Modifier.size(26.dp)
         )
     }
 }

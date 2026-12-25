@@ -338,8 +338,7 @@ fun ChatRoomScreen(
                         InitialAvatar(
                             name = chat.titleValue(),
                             avatarUrl = chat.avatarUrlValue(),
-                            size = 36.dp,
-                            modifier = Modifier.weight(0f)
+                            size = 36.dp
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
