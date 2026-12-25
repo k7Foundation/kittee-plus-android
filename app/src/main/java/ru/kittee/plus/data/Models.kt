@@ -20,6 +20,30 @@ import kotlinx.serialization.json.intOrNull
 const val OFFICIAL_INSTANCE_ID = "official"
 const val OFFICIAL_INSTANCE_URL = "https://kitteeplus.nikiya.xyz"
 
+/**
+ * Сервер возвращает медиа-пути относительно корня инстанса
+ * (`/uploads/avatars/…`, `/assets/standartbanner.png`, `/assets/badge/…`).
+ * Здесь они превращаются в абсолютные URL текущего активного инстанса.
+ */
+object MediaUrl {
+    @Volatile
+    private var root: String = OFFICIAL_INSTANCE_URL
+
+    fun setRoot(instanceRoot: String) {
+        root = instanceRoot.trim().trimEnd('/').ifBlank { OFFICIAL_INSTANCE_URL }
+    }
+
+    fun resolve(path: String?): String? {
+        val value = path?.trim().orEmpty()
+        if (value.isEmpty()) return null
+        if (value.startsWith("http://", true) || value.startsWith("https://", true) || value.startsWith("data:", true)) {
+            return value
+        }
+        if (value.startsWith("//")) return "https:$value"
+        return root + "/" + value.trimStart('/')
+    }
+}
+
 @Serializable
 data class AppInstance(
     val id: String = OFFICIAL_INSTANCE_ID,
@@ -69,6 +93,8 @@ data class UserDto(
     @SerialName("email_missing") val emailMissing: Boolean = false,
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("banner_url") val bannerUrl: String? = null,
+    val username: String? = null,
+    @SerialName("display_username") val displayUsername: String? = null,
     @SerialName("is_bot") val isBot: Boolean = false,
     @SerialName("bot_kind") val botKind: String? = null,
     @SerialName("is_admin") val isAdmin: Boolean = false,
@@ -83,7 +109,25 @@ data class UserDto(
     val following: JsonElement? = null,
     val posts: JsonElement? = null,
     @SerialName("posts_list") val postsList: List<PostDto>? = null
-)
+) {
+    fun nameValue(): String =
+        displayName?.ifBlank { null } ?: displayUsername?.ifBlank { null } ?: login?.let { "@$it" } ?: "Пользователь"
+
+    fun bannerImageUrl(): String? {
+        val fromBanner: String? = when (val b = banner) {
+            is JsonPrimitive -> b.contentOrNull
+            is JsonObject -> (b["url"] ?: b["banner_url"] ?: b["path"] ?: b["image_url"])
+                ?.let { (it as? JsonPrimitive)?.contentOrNull }
+            else -> null
+        }
+        val usable = fromBanner?.takeIf {
+            it.isNotBlank() && (it.startsWith("/") || it.startsWith("http", true) || it.startsWith("//") || it.contains("."))
+        }
+        return usable ?: bannerUrl
+    }
+
+    fun badgeUrls(): List<String> = badges.stringList().mapNotNull { MediaUrl.resolve(it) }
+}
 
 @Serializable
 data class PostDto(
@@ -103,10 +147,12 @@ data class PostDto(
     val login: String? = null,
     @SerialName("username") val username: String? = null,
     @SerialName("display_name") val displayName: String? = null,
+    @SerialName("display_username") val displayUsername: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
     val user: UserDto? = null,
     val author: UserDto? = null,
     @SerialName("group_id") val groupId: Long? = null,
+    @SerialName("group_name") val groupName: String? = null,
     val score: Double? = null,
     val reasons: JsonElement? = null,
     @SerialName("likes_count") val likesCount: Int? = null,
@@ -117,13 +163,18 @@ data class PostDto(
     fun authorLoginValue(): String =
         login ?: username ?: author?.login ?: user?.login ?: "unknown"
     fun authorNameValue(): String =
-        displayName ?: author?.displayName ?: user?.displayName ?: authorLoginValue()
+        displayName?.ifBlank { null } ?: author?.displayName?.ifBlank { null }
+        ?: displayUsername?.ifBlank { null } ?: user?.displayName?.ifBlank { null }
+        ?: author?.displayUsername?.ifBlank { null } ?: user?.displayUsername?.ifBlank { null }
+        ?: authorLoginValue()
     fun authorAvatarValue(): String? =
         avatarUrl ?: author?.avatarUrl ?: user?.avatarUrl
+    fun authorBadgeUrls(): List<String> =
+        authorUser()?.badgeUrls().orEmpty()
     fun likeCountValue(): Int = likesCount ?: likes.asIntOrNull() ?: 0
     fun commentCountValue(): Int = commentsCount ?: comments.asIntOrNull() ?: 0
     fun likedValue(): Boolean = likedByMe ?: isLiked ?: liked ?: false
-    fun imageUrls(): List<String> = images.asImageUrlList()
+    fun imageUrls(): List<String> = images.asImageUrlList().mapNotNull { MediaUrl.resolve(it) }
 }
 
 @Serializable

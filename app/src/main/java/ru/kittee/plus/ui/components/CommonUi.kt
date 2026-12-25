@@ -31,11 +31,14 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -60,9 +63,15 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import ru.kittee.plus.data.MediaUrl
 import ru.kittee.plus.data.PostDto
 import ru.kittee.plus.data.formatUtc
 
+/**
+ * Аватар пользователя: реальная картинка с инстанса (относительные пути вроде
+ * `/uploads/avatars/…` разрешаются через [MediaUrl]), а пока она грузится или
+ * отсутствует — цветной круг с первой буквой имени.
+ */
 @Composable
 fun InitialAvatar(
     name: String,
@@ -70,26 +79,162 @@ fun InitialAvatar(
     size: Dp = 44.dp,
     modifier: Modifier = Modifier
 ) {
+    val resolved = MediaUrl.resolve(avatarUrl)
     Surface(
         modifier = modifier.size(size),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) {
-        if (!avatarUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = avatarUrl,
-                contentDescription = name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = name.trim().take(1).uppercase().ifBlank { "?" },
+                style = when {
+                    size >= 72.dp -> MaterialTheme.typography.headlineMedium
+                    size >= 48.dp -> MaterialTheme.typography.titleLarge
+                    else -> MaterialTheme.typography.titleMedium
+                },
+                fontWeight = FontWeight.Black
             )
-        } else {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = name.trim().take(1).uppercase().ifBlank { "?" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
+            if (resolved != null) {
+                AsyncImage(
+                    model = resolved,
+                    contentDescription = name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
+            }
+        }
+    }
+}
+
+/** Серверные значки пользователя (`/assets/badge/Admin.png`, `MaxVerified.png` и т.п.). */
+@Composable
+fun KitteeBadges(
+    badgeUrls: List<String>,
+    size: Dp = 20.dp,
+    modifier: Modifier = Modifier
+) {
+    if (badgeUrls.isEmpty()) return
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        badgeUrls.forEach { url ->
+            val resolved = MediaUrl.resolve(url) ?: return@forEach
+            AsyncImage(
+                model = resolved,
+                contentDescription = "Значок профиля",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(size)
+            )
+        }
+    }
+}
+
+/**
+ * Шапка профиля: настоящий баннер с инстанса (или фирменная подложка, если его нет)
+ * и перекрывающий его аватар. Кнопки камеры показываются только в своём профиле.
+ */
+@Composable
+fun ProfileHeader(
+    name: String,
+    avatarUrl: String?,
+    bannerUrl: String?,
+    modifier: Modifier = Modifier,
+    onEditAvatar: (() -> Unit)? = null,
+    onEditBanner: (() -> Unit)? = null,
+    avatarBusy: Boolean = false,
+    bannerBusy: Boolean = false
+) {
+    val resolvedBanner = MediaUrl.resolve(bannerUrl)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(204.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(152.dp)
+                .align(Alignment.TopCenter)
+        ) {
+            if (resolvedBanner != null) {
+                AsyncImage(
+                    model = resolvedBanner,
+                    contentDescription = "Баннер профиля",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    KitteeMarkLogo(modifier = Modifier.size(56.dp))
+                }
+            }
+            if (onEditBanner != null) {
+                FilledTonalIconButton(
+                    onClick = onEditBanner,
+                    enabled = !bannerBusy,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                ) {
+                    if (bannerBusy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.PhotoCamera, contentDescription = "Изменить баннер")
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .size(108.dp)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Box(modifier = Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
+                    InitialAvatar(name = name, avatarUrl = avatarUrl, size = 100.dp)
+                }
+            }
+            if (onEditAvatar != null) {
+                Surface(
+                    onClick = onEditAvatar,
+                    enabled = !avatarBusy,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(36.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (avatarBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.PhotoCamera,
+                                contentDescription = "Изменить аватар",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -232,19 +377,23 @@ fun PostCard(
 ) {
     val liked = post.likedValue()
     val likeTint by animateColorAsState(
-        targetValue = if (liked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
         label = "likeTint"
     )
     val likeCount = post.likeCountValue()
     val commentCount = post.commentCountValue()
     val images = post.imageUrls()
+    val badges = post.authorBadgeUrls()
     val isOwn = currentUserId != null && post.authorIdValue() == currentUserId
+    val authorModifier = if (onAuthorClick != null) {
+        Modifier.clip(CircleShape).clickable(onClick = onAuthorClick)
+    } else Modifier
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = MaterialTheme.shapes.large,
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -252,16 +401,25 @@ fun PostCard(
                 InitialAvatar(
                     name = post.authorNameValue(),
                     avatarUrl = post.authorAvatarValue(),
-                    modifier = if (onAuthorClick != null) Modifier.clip(CircleShape).clickable(onClick = onAuthorClick) else Modifier
+                    size = 48.dp,
+                    modifier = authorModifier
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = post.authorNameValue(),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = post.authorNameValue(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (badges.isNotEmpty()) {
+                            Spacer(Modifier.width(6.dp))
+                            KitteeBadges(badgeUrls = badges, size = 20.dp)
+                        }
+                    }
                     Text(
                         text = "@${post.authorLoginValue()}" + formatUtc(post.createdAt).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
@@ -272,7 +430,7 @@ fun PostCard(
                 }
                 if (post.aiGenerated) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = CircleShape,
                         color = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     ) {
@@ -298,7 +456,11 @@ fun PostCard(
 
             if (post.body.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
-                Text(post.body, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    post.body,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
 
             if (images.isNotEmpty()) {
@@ -310,8 +472,8 @@ fun PostCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 180.dp, max = 320.dp)
-                            .clip(MaterialTheme.shapes.medium)
+                            .heightIn(min = 200.dp, max = 380.dp)
+                            .clip(MaterialTheme.shapes.large)
                     )
                 } else {
                     androidx.compose.foundation.lazy.LazyRow(
@@ -323,56 +485,43 @@ fun PostCard(
                                 contentDescription = "Изображение публикации",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(170.dp)
-                                    .clip(MaterialTheme.shapes.medium)
+                                    .size(200.dp)
+                                    .clip(MaterialTheme.shapes.large)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onLike)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                FilledTonalIconButton(onClick = onLike) {
                     Icon(
                         imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         contentDescription = if (liked) "Убрать лайк" else "Нравится",
-                        tint = likeTint,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = likeCount.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = likeTint
+                        tint = likeTint
                     )
                 }
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onComments)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = likeCount.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(14.dp))
+                FilledTonalIconButton(onClick = onComments) {
                     Icon(
                         Icons.Rounded.ChatBubbleOutline,
                         contentDescription = "Комментарии",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = commentCount.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = commentCount.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

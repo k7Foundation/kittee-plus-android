@@ -7,7 +7,9 @@
 package ru.kittee.plus.ui.screens
 
 import android.widget.Toast
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Logout
@@ -35,12 +36,15 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,24 +56,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ru.kittee.plus.data.formatUtc
+import kotlinx.coroutines.launch
+import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.userMessage
 import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.AppViewModel
-import ru.kittee.plus.ui.components.InitialAvatar
 import ru.kittee.plus.ui.components.InfoBanner
-import ru.kittee.plus.ui.components.KitteeMarkLogo
+import ru.kittee.plus.ui.components.KitteeBadges
+import ru.kittee.plus.ui.components.ProfileHeader
 
 @Composable
 fun ProfileScreen(
+    api: KitteeApi,
     app: AppViewModel,
     state: AppUiState,
     onOpenPrivacy: () -> Unit,
@@ -81,11 +90,52 @@ fun ProfileScreen(
 ) {
     val me = state.me
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showEditName by remember { mutableStateOf(false) }
     var showEditEmail by remember { mutableStateOf(false) }
     var showChangePassword by remember { mutableStateOf(false) }
+    var avatarBusy by remember { mutableStateOf(false) }
+    var bannerBusy by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { app.refreshMe() }
+
+    val avatarPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                avatarBusy = true
+                try {
+                    api.uploadAvatar(uri)
+                    app.refreshMe()
+                    Toast.makeText(context, "Аватар обновлён", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
+                } finally {
+                    avatarBusy = false
+                }
+            }
+        }
+    }
+
+    val bannerPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                bannerBusy = true
+                try {
+                    api.uploadBanner(uri)
+                    app.refreshMe()
+                    Toast.makeText(context, "Баннер обновлён", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()
+                } finally {
+                    bannerBusy = false
+                }
+            }
+        }
+    }
 
     if (me == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -94,14 +144,22 @@ fun ProfileScreen(
         return
     }
 
+    val name = me.displayName?.ifBlank { null } ?: me.login ?: "?"
+    val badgeUrls = me.badgeUrls()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 32.dp)
+            .padding(bottom = 32.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 "Профиль",
                 style = MaterialTheme.typography.headlineMedium,
@@ -112,23 +170,32 @@ fun ProfileScreen(
                 Icon(Icons.Rounded.Refresh, contentDescription = "Обновить профиль")
             }
         }
-        Spacer(Modifier.height(4.dp))
 
         Card(
             shape = MaterialTheme.shapes.extraLarge,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(96.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    KitteeMarkLogo(modifier = Modifier.size(56.dp))
-                }
+                ProfileHeader(
+                    name = name,
+                    avatarUrl = me.avatarUrl,
+                    bannerUrl = me.bannerImageUrl(),
+                    onEditAvatar = {
+                        avatarPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onEditBanner = {
+                        bannerPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    avatarBusy = avatarBusy,
+                    bannerBusy = bannerBusy
+                )
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -136,18 +203,18 @@ fun ProfileScreen(
                         .padding(bottom = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    InitialAvatar(
-                        name = me.displayName?.ifBlank { null } ?: me.login ?: "?",
-                        avatarUrl = me.avatarUrl,
-                        size = 88.dp,
-                        modifier = Modifier.padding(top = 0.dp)
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        me.displayName?.ifBlank { null } ?: "@${me.login}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center
+                        )
+                        if (badgeUrls.isNotEmpty()) {
+                            Spacer(Modifier.width(8.dp))
+                            KitteeBadges(badgeUrls = badgeUrls, size = 24.dp)
+                        }
+                    }
                     Text(
                         "@${me.login ?: "unknown"}" + (me.id?.let { " · ID $it" }.orEmpty()),
                         style = MaterialTheme.typography.bodyMedium,
@@ -177,7 +244,7 @@ fun ProfileScreen(
                     }
 
                     val chips = buildList {
-                        if (me.isAdmin) add("Администратор")
+                        if (me.isAdmin && badgeUrls.isEmpty()) add("Администратор")
                         if (me.isBot) add("Бот" + (me.botKind?.let { " · $it" } ?: ""))
                         if (me.kv) add("KV")
                         if (me.originalKvUser) add("Оригинальный пользователь Kittee Videos")
@@ -209,8 +276,13 @@ fun ProfileScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+        ) {
+            FilledTonalButton(
                 onClick = { showEditName = true },
                 shape = CircleShape,
                 modifier = Modifier.weight(1f)
@@ -228,47 +300,60 @@ fun ProfileScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileMenuItem(
-                icon = Icons.Rounded.Lock,
-                title = "Конфиденциальность",
-                subtitle = "Кто может писать, комментировать и видеть посты",
-                onClick = onOpenPrivacy
-            )
-            ProfileMenuItem(
-                icon = Icons.Rounded.Key,
-                title = "MCP-токены",
-                subtitle = "Доступ для MCP-клиентов и AI-агентов",
-                onClick = onOpenMcp
-            )
-            ProfileMenuItem(
-                icon = Icons.Rounded.SmartToy,
-                title = "Боты",
-                subtitle = "Создание ботов mcp и regular",
-                onClick = onOpenBots
-            )
-            ProfileMenuItem(
-                icon = Icons.Rounded.Public,
-                title = "Инстансы",
-                subtitle = "Официальный сервер и свои инстансы",
-                onClick = onOpenInstances
-            )
-            ProfileMenuItem(
-                icon = Icons.Rounded.Description,
-                title = "Документы и лицензия",
-                subtitle = "Политика, условия AGPL-3.0",
-                onClick = onOpenLegal
-            )
-            ProfileMenuItem(
-                icon = Icons.Rounded.Logout,
-                title = "Выйти",
-                subtitle = "Удалить токен сессии с устройства",
-                tint = MaterialTheme.colorScheme.error,
-                onClick = {
-                    app.logout()
-                    onLoggedOut()
-                }
-            )
+        Card(
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ProfileMenuItem(
+                    icon = Icons.Rounded.Lock,
+                    title = "Конфиденциальность",
+                    subtitle = "Кто может писать, комментировать и видеть посты",
+                    onClick = onOpenPrivacy
+                )
+                ProfileMenuDivider()
+                ProfileMenuItem(
+                    icon = Icons.Rounded.Key,
+                    title = "MCP-токены",
+                    subtitle = "Доступ для MCP-клиентов и AI-агентов",
+                    onClick = onOpenMcp
+                )
+                ProfileMenuDivider()
+                ProfileMenuItem(
+                    icon = Icons.Rounded.SmartToy,
+                    title = "Боты",
+                    subtitle = "Создание ботов mcp и regular",
+                    onClick = onOpenBots
+                )
+                ProfileMenuDivider()
+                ProfileMenuItem(
+                    icon = Icons.Rounded.Public,
+                    title = "Инстансы",
+                    subtitle = "Официальный сервер и свои инстансы",
+                    onClick = onOpenInstances
+                )
+                ProfileMenuDivider()
+                ProfileMenuItem(
+                    icon = Icons.Rounded.Description,
+                    title = "Документы и лицензия",
+                    subtitle = "Политика, условия AGPL-3.0",
+                    onClick = onOpenLegal
+                )
+                ProfileMenuDivider()
+                ProfileMenuItem(
+                    icon = Icons.Rounded.Logout,
+                    title = "Выйти",
+                    subtitle = "Удалить токен сессии с устройства",
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = {
+                        app.logout()
+                        onLoggedOut()
+                    }
+                )
+            }
         }
 
         Spacer(Modifier.height(18.dp))
@@ -276,7 +361,9 @@ fun ProfileScreen(
             text = "Kittee Plus · AGPL-3.0-or-later · данные аккаунта хранятся на выбранном инстансе",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
         )
     }
 
@@ -452,46 +539,52 @@ private fun InputDialog(
 }
 
 @Composable
+private fun ProfileMenuDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
+}
+
+@Composable
 private fun ProfileMenuItem(
     icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary
+    tint: Color = MaterialTheme.colorScheme.primary
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    ListItem(
+        headlineContent = {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+        },
+        supportingContent = {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        leadingContent = {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = tint.copy(alpha = 0.14f),
                 contentColor = tint,
-                modifier = Modifier.size(42.dp)
+                modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
                 }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        },
+        trailingContent = {
             Icon(
                 Icons.Rounded.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick)
+    )
 }

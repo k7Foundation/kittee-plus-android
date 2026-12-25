@@ -95,10 +95,12 @@ import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.FeedViewModel
 import ru.kittee.plus.ui.components.InitialAvatar
 import ru.kittee.plus.ui.components.InfoBanner
+import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
 import ru.kittee.plus.ui.components.KitteeLoading
 import ru.kittee.plus.ui.components.PostCard
+import ru.kittee.plus.ui.components.ProfileHeader
 
 @Composable
 fun FeedScreen(
@@ -615,7 +617,12 @@ fun PublicProfileScreen(
         try {
             val profile = api.publicProfile(username)
             user = profile
-            posts = profile.postsList.orEmpty()
+            // В /public/users/{username} список постов приходит без объекта автора —
+            // подставляем профиль, чтобы у постов были аватар, имя и значки.
+            val authorForPosts = profile.copy(postsList = null, posts = null)
+            posts = profile.postsList.orEmpty().map { post ->
+                if (post.author == null && post.user == null) post.copy(author = authorForPosts) else post
+            }
         } catch (e: Exception) {
             error = e.userMessage()
         } finally {
@@ -651,49 +658,64 @@ fun PublicProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     item {
+                        val displayName = u.displayName?.ifBlank { null } ?: u.displayUsername?.ifBlank { null } ?: u.login ?: username
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            InitialAvatar(
-                                name = u.displayName ?: u.login ?: username,
+                            ProfileHeader(
+                                name = displayName,
                                 avatarUrl = u.avatarUrl,
-                                size = 96.dp
+                                bannerUrl = u.bannerImageUrl()
                             )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                u.displayName?.ifBlank { null } ?: "@${u.login ?: username}",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                "@${u.login ?: username}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (u.migratedFromKv) {
-                                Spacer(Modifier.height(8.dp))
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                                ) {
-                                    Text(
-                                        "Оригинальный пользователь Kittee Videos · аккаунт перенесён",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp)
+                                    .padding(bottom = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                ProfileStat("Публикации", u.posts.asIntOrNull() ?: posts.size)
-                                ProfileStat("Подписчики", u.followers.asIntOrNull() ?: 0)
-                                ProfileStat("Подписки", u.following.asIntOrNull() ?: 0)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        displayName,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    val badges = u.badgeUrls()
+                                    if (badges.isNotEmpty()) {
+                                        Spacer(Modifier.width(8.dp))
+                                        KitteeBadges(badgeUrls = badges, size = 26.dp)
+                                    }
+                                }
+                                Text(
+                                    "@${u.login ?: username}",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (u.migratedFromKv) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                    ) {
+                                        Text(
+                                            "Оригинальный пользователь Kittee Videos · аккаунт перенесён",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    ProfileStat("Публикации", u.posts.asIntOrNull() ?: posts.size)
+                                    ProfileStat("Подписчики", u.followers.asIntOrNull() ?: 0)
+                                    ProfileStat("Подписки", u.following.asIntOrNull() ?: 0)
+                                }
                             }
                         }
                     }

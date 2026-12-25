@@ -103,6 +103,11 @@ class KitteeRepository(private val context: Context) {
 
     init {
         instanceStore.save(instances, activeId)
+        syncMediaRoot()
+    }
+
+    private fun syncMediaRoot() {
+        MediaUrl.setRoot(activeInstance().rootUrl())
     }
 
     fun instances(): List<AppInstance> = instances
@@ -118,17 +123,20 @@ class KitteeRepository(private val context: Context) {
         if (instances.any { it.id == id }) {
             activeId = id
             instanceStore.saveActive(id)
+            syncMediaRoot()
         }
     }
 
     fun addInstance(instance: AppInstance) {
         instances = instances.filterNot { it.id == instance.id } + instance
         instanceStore.save(instances, activeId)
+        if (activeId == instance.id) syncMediaRoot()
     }
 
     fun updateInstance(instance: AppInstance) {
         instances = instances.map { if (it.id == instance.id) instance else it }
         instanceStore.save(instances, activeId)
+        if (activeId == instance.id) syncMediaRoot()
     }
 
     fun removeInstance(id: String) {
@@ -140,6 +148,7 @@ class KitteeRepository(private val context: Context) {
             instanceStore.saveActive(activeId)
         }
         instanceStore.save(instances, activeId)
+        syncMediaRoot()
     }
 
     fun newCustomInstanceId(): String = "custom-" + UUID.randomUUID().toString().take(8)
@@ -278,6 +287,44 @@ class KitteeRepository(private val context: Context) {
         else -> null
     }
 
+    /** Загрузка аватара или баннера: multipart-поле `file`, эндпоинты `/avatar` и `/banner`. */
+    suspend fun uploadProfileImage(uri: Uri, endpoint: String): String? = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri) ?: "image/jpeg"
+        val bytes = try {
+            resolver.openInputStream(uri)?.use { it.readBytes() }
+        } catch (e: Exception) {
+            null
+        } ?: throw ApiException(0, "Не удалось прочитать изображение", null)
+        if (bytes.size > 15 * 1024 * 1024) {
+            throw ApiException(0, "Изображение слишком большое (максимум 15 МБ)", null)
+        }
+        val extension = when (mime) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/gif" -> "gif"
+            else -> "jpg"
+        }
+        val multipart = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("file", "profile_${System.currentTimeMillis()}.$extension", bytes.toRequestBody(mime.toMediaTypeOrNull()))
+            .build()
+        val builder = builderFor(endpoint, auth = true).post(multipart)
+        val result = execute(builder.build(), auth = true)
+        findMediaUrl(result)
+    }
+
+    private fun findMediaUrl(element: JsonElement?): String? = when (element) {
+        is JsonObject -> {
+            val direct = listOf("url", "avatar_url", "banner_url", "path", "image_url", "src")
+                .firstNotNullOfOrNull { key -> (element[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
+            direct ?: listOf("user", "profile", "data", "file", "image", "result")
+                .firstNotNullOfOrNull { key -> findMediaUrl(element[key]) }
+        }
+        is JsonArray -> element.firstNotNullOfOrNull { findMediaUrl(it) }
+        else -> null
+    }
+
     fun openNotificationSocket(
         listener: WebSocketListener
     ): WebSocket? {
@@ -321,6 +368,10 @@ class KitteeApi(private val repo: KitteeRepository) {
 
     suspend fun updateMe(displayName: String): JsonElement =
         repo.request("PATCH", "/me", buildJsonObject { put("display_name", displayName) })
+
+    suspend fun uploadAvatar(uri: Uri): String? = repo.uploadProfileImage(uri, "/avatar")
+
+    suspend fun uploadBanner(uri: Uri): String? = repo.uploadProfileImage(uri, "/banner")
 
     suspend fun submitEmail(email: String): JsonElement =
         repo.request("POST", "/me/email", buildJsonObject { put("email", email) })

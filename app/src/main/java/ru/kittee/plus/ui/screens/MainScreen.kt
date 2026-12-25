@@ -298,6 +298,7 @@ private fun MainTabs(
                 )
                 2 -> NotificationsScreen(viewModel = notificationsViewModel)
                 else -> ProfileScreen(
+                    api = container.api,
                     app = app,
                     state = state,
                     onOpenPrivacy = onOpenPrivacy,
