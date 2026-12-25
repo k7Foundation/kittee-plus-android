@@ -97,4 +97,7 @@
     <string name="privacy_field_subscriptions_desc">Список ваших подписок в профиле</string>
     <string name="privacy_field_subscribers_title">Кто видит подписчиков</string>
     <string name="privacy_field_subscribers_desc">Список ваших подписчиков в профиле</string>
+
+    <string name="amoled_title">AMOLED-тема</string>
+    <string name="amoled_subtitle">Чисто чёрный фон для экономии заряда на AMOLED-экранах</string>
 </resources>

@@ -8,6 +8,7 @@ package ru.kittee.plus.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import ru.kittee.plus.R
 import ru.kittee.plus.ui.i18n.AppLocale
 
@@ -91,7 +92,10 @@ data class AdminPost(
     val images: Long = 0,
     val hidden: Boolean = false,
     @SerialName("hidden_reason") val hiddenReason: String? = null,
-    @SerialName("hidden_at") val hiddenAt: String? = null
+    @SerialName("hidden_at") val hiddenAt: String? = null,
+    @SerialName("markdown_enabled") val markdownEnabled: Boolean = false,
+    @SerialName("client_command") val clientCommand: Map<String, JsonElement>? = null,
+    @SerialName("client_commands") val clientCommands: List<ClientCommand>? = null
 ) {
     fun authorHandle(): String = if (authorLogin.isBlank()) "@unknown" else "@$authorLogin"
     fun authorDisplay(): String = authorName?.ifBlank { null } ?: authorHandle()

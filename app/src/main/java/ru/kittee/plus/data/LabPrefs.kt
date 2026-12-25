@@ -26,6 +26,10 @@ object LabPrefs {
     const val PREFS_NAME = "kittee_lab"
     const val KEY_THREE_D_EMOJI = "three_d_emoji_enabled"
     const val KEY_FUN_HIDE_ALL_STRINGS = "fun_hide_all_strings"
+    const val KEY_TAB_LAYOUT = "tab_layout"
+
+    const val TAB_LAYOUT_REGULAR = "regular"
+    const val TAB_LAYOUT_FLOATING = "floating"
 
     private const val FOUR_GB = 4L * 1024L * 1024L * 1024L
     // 8-гигабайтные устройства сообщают totalMem около 7.3–7.8 ГБ,
@@ -106,6 +110,16 @@ object LabPrefs {
 
     fun setHideAllStringsEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_FUN_HIDE_ALL_STRINGS, enabled).apply()
+    }
+
+    fun tabLayout(context: Context): String {
+        val value = prefs(context).getString(KEY_TAB_LAYOUT, TAB_LAYOUT_REGULAR)
+        return if (value == TAB_LAYOUT_FLOATING) TAB_LAYOUT_FLOATING else TAB_LAYOUT_REGULAR
+    }
+
+    fun setTabLayout(context: Context, layout: String) {
+        val normalized = if (layout == TAB_LAYOUT_FLOATING) TAB_LAYOUT_FLOATING else TAB_LAYOUT_REGULAR
+        prefs(context).edit().putString(KEY_TAB_LAYOUT, normalized).apply()
     }
 
     fun formatRam(bytes: Long): String {

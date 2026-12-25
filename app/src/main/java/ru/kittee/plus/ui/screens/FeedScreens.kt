@@ -400,7 +400,7 @@ fun ComposePostSheet(
                         error = null
                         try {
                             val imageIds = uris.map { repo.uploadImage(it) }
-                            api.createPost(body.trim(), imageIds)
+                            api.createPost(body.trim(), imageIds, markdown = true)
                             posting = false
                             onPosted()
                             onDismiss()

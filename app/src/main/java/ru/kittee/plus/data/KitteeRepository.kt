@@ -583,12 +583,13 @@ class KitteeApi(private val repo: KitteeRepository) {
         return posts
     }
 
-    suspend fun createPost(body: String, imageIds: List<Long>): JsonElement {
+    suspend fun createPost(body: String, imageIds: List<Long>, markdown: Boolean = true): JsonElement {
         val payload = buildJsonObject {
             put("body", body)
             putJsonArray("image_ids") { imageIds.forEach { add(JsonPrimitive(it)) } }
             put("group_id", JsonNull)
             put("ai_generated", false)
+            put("markdown", markdown)
         }
         return repo.request("POST", "/posts", payload)
     }
@@ -873,12 +874,14 @@ class KitteeApi(private val repo: KitteeRepository) {
     suspend fun adminCreatePost(
         body: String,
         imageIds: List<Long>,
-        aiGenerated: Boolean = false
+        aiGenerated: Boolean = false,
+        markdown: Boolean = true
     ): JsonElement {
         val payload = buildJsonObject {
             put("body", body)
             putJsonArray("image_ids") { imageIds.forEach { add(JsonPrimitive(it)) } }
             put("ai_generated", aiGenerated)
+            put("markdown", markdown)
         }
         return repo.request("POST", "/admin/posts", payload)
     }

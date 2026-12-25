@@ -6,25 +6,41 @@
 
 package ru.kittee.plus.ui.screens
 
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +49,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -51,10 +68,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import ru.kittee.plus.AppContainer
+import ru.kittee.plus.BuildConfig
 import ru.kittee.plus.R
+import ru.kittee.plus.data.AppRelease
 import ru.kittee.plus.data.ChatDto
+import ru.kittee.plus.data.ClientUpdateInfo
+import ru.kittee.plus.data.LabPrefs
 import ru.kittee.plus.data.PostDto
+import ru.kittee.plus.data.userMessage
 import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.ChatsViewModel
@@ -287,9 +310,30 @@ private fun MainTabs(
     var showComposer by rememberSaveable { mutableStateOf(false) }
     var backProgress by remember { mutableFloatStateOf(0f) }
     val notifications by notificationsViewModel.state.collectAsStateWithLifecycle()
+    val mainCtx = LocalContext.current
     var handledCommandIds by remember { mutableStateOf(setOf<Long>()) }
+    var startupUpdateChecked by remember { mutableStateOf(false) }
+    var startupUpdateRelease by remember { mutableStateOf<AppRelease?>(null) }
+    var startupUpdateError by remember { mutableStateOf<String?>(null) }
+    var showStartupUpdateDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { notificationsViewModel.ensureLoaded() }
+
+    // Автопроверка обновлений при запуске приложения (BuildConfig.RELEASE_TAG vs последний релиз GitHub).
+    LaunchedEffect(Unit, state.me) {
+        if (state.me == null || startupUpdateChecked) return@LaunchedEffect
+        startupUpdateChecked = true
+        scope.launch {
+            try {
+                startupUpdateRelease = container.api.latestRelease()
+            } catch (e: Exception) {
+                startupUpdateError = e.userMessage()
+            } finally {
+                showStartupUpdateDialog = true
+            }
+        }
+    }
 
     // Команда Client/Update приходит по WebSocket или в истории уведомлений.
     // Показываем только диалог с кнопкой перехода по http(s)-ссылке — без автообновления.
@@ -307,6 +351,50 @@ private fun MainTabs(
             onOpenUrl = { url ->
                 handledCommandIds = handledCommandIds + notification.id
                 notificationsViewModel.markRead(notification.id)
+            }
+        )
+    }
+
+    // Автодиалог обновления при запуске.
+    if (showStartupUpdateDialog) {
+        val release = startupUpdateRelease
+        val error = startupUpdateError
+        val installedTag = BuildConfig.RELEASE_TAG
+        val hasUpdate = error == null && release != null && release.tag != installedTag
+        AlertDialog(
+            onDismissRequest = { showStartupUpdateDialog = false },
+            title = { Text(tr(R.string.update_dialog_title)) },
+            text = {
+                Text(
+                    when {
+                        error != null -> tr(R.string.update_error, error)
+                        release == null -> tr(R.string.update_no_releases)
+                        installedTag == "dev" -> tr(R.string.update_dev_build, release?.tag ?: "")
+                        release?.tag == installedTag -> tr(R.string.update_up_to_date, installedTag)
+                        else -> tr(R.string.update_available, installedTag, release?.tag ?: "")
+                    }
+                )
+            },
+            confirmButton = {
+                if (hasUpdate && release != null) {
+                    TextButton(
+                        onClick = {
+                            val url = release.apkUrl ?: release.htmlUrl
+                            mainCtx.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            showStartupUpdateDialog = false
+                        }
+                    ) { Text(tr(R.string.update_download)) }
+                } else {
+                    TextButton(onClick = { showStartupUpdateDialog = false }) { Text(tr(R.string.common_close)) }
+                }
+            },
+            dismissButton = {
+                if (hasUpdate) {
+                    TextButton(onClick = { showStartupUpdateDialog = false }) { Text(tr(R.string.client_update_later)) }
+                }
             }
         )
     }
@@ -333,6 +421,17 @@ private fun MainTabs(
         MainTab(tr(R.string.notif_title), Icons.Rounded.Notifications),
         MainTab(tr(R.string.profile_title), Icons.Rounded.Person)
     )
+    var tabLayout by remember { mutableStateOf(LabPrefs.tabLayout(mainCtx)) }
+    DisposableEffect(mainCtx) {
+        val prefs = LabPrefs.prefs(mainCtx)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == LabPrefs.KEY_TAB_LAYOUT) {
+                tabLayout = LabPrefs.tabLayout(mainCtx)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     Scaffold(
         modifier = Modifier.graphicsLayer {
@@ -343,41 +442,14 @@ private fun MainTabs(
             translationX = 16.dp.toPx() * p
         },
         bottomBar = {
-            ShortNavigationBar {
-                tabs.forEachIndexed { index, tab ->
-                    ShortNavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = {
-                            if (index == 2 && notifications.unread > 0) {
-                                BadgedBox(
-                                    badge = {
-                                        Badge {
-                                            Text(
-                                                if (notifications.unread > 99) "99+" else notifications.unread.toString()
-                                            )
-                                        }
-                                    }
-                                ) {
-                                    Icon(tab.icon, contentDescription = tab.label)
-                                }
-                            } else {
-                                Icon(tab.icon, contentDescription = tab.label)
-                            }
-                        },
-                        label = { Text(tab.label) }
-                    )
-                }
-            }
-        },
-        floatingActionButton = {
-            if (selectedTab == 0) {
-                ExtendedFloatingActionButton(
-                    onClick = { showComposer = true },
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = { Text(tr(R.string.main_new_post)) }
-                )
-            }
+            MainBottomBar(
+                tabs = tabs,
+                selectedTab = selectedTab,
+                onTabClick = { selectedTab = it },
+                tabLayout = tabLayout,
+                notifications = notifications.unread,
+                onNewPost = { showComposer = true }
+            )
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
@@ -432,6 +504,199 @@ private fun MainTabs(
             onPosted = {
                 feedViewModel.refresh()
             }
+        )
+    }
+}
+
+/** Нижняя панель навигации с centrally размещённой кнопкой нового поста. */
+@Composable
+private fun MainBottomBar(
+    tabs: List<MainTab>,
+    selectedTab: Int,
+    onTabClick: (Int) -> Unit,
+    tabLayout: String,
+    notifications: Int,
+    onNewPost: () -> Unit
+) {
+    val floating = tabLayout == LabPrefs.TAB_LAYOUT_FLOATING
+    if (floating) {
+        FloatingBottomBar(
+            tabs = tabs,
+            selectedTab = selectedTab,
+            onTabClick = onTabClick,
+            notifications = notifications,
+            onNewPost = onNewPost
+        )
+    } else {
+        RegularBottomBar(
+            tabs = tabs,
+            selectedTab = selectedTab,
+            onTabClick = onTabClick,
+            notifications = notifications,
+            onNewPost = onNewPost
+        )
+    }
+}
+
+/** Обычная панель: вкладки с иконкой+текстом, кнопка нового поста в центре. */
+@Composable
+private fun RegularBottomBar(
+    tabs: List<MainTab>,
+    selectedTab: Int,
+    onTabClick: (Int) -> Unit,
+    notifications: Int,
+    onNewPost: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().height(72.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    MainBottomTabItem(
+                        tab = tab,
+                        selected = selectedTab == index,
+                        onClick = { onTabClick(index) },
+                        badge = if (index == 2 && notifications > 0) {
+                            if (notifications > 99) "99+" else notifications.toString()
+                        } else null
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                NewPostButton(onClick = onNewPost)
+            }
+        }
+    }
+}
+
+/** Плавающая панель: только иконки, кнопка нового поста в центре. */
+@Composable
+private fun FloatingBottomBar(
+    tabs: List<MainTab>,
+    selectedTab: Int,
+    onTabClick: (Int) -> Unit,
+    notifications: Int,
+    onNewPost: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                FloatingBottomTabItem(
+                    tab = tab,
+                    selected = selectedTab == index,
+                    onClick = { onTabClick(index) },
+                    badge = if (index == 2 && notifications > 0) {
+                        if (notifications > 99) "99+" else notifications.toString()
+                    } else null
+                )
+            }
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            NewPostButton(onClick = onNewPost, small = true)
+        }
+    }
+}
+
+/** Элемент вкладки на обычной панели. */
+@Composable
+private fun MainBottomTabItem(
+    tab: MainTab,
+    selected: Boolean,
+    onClick: () -> Unit,
+    badge: String? = null
+) {
+    val iconColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        Modifier
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (badge != null) {
+                BadgedBox(
+                    badge = { Badge { Text(badge) } }
+                ) {
+                    Icon(tab.icon, contentDescription = tab.label, tint = iconColor)
+                }
+            } else {
+                Icon(tab.icon, contentDescription = tab.label, tint = iconColor)
+            }
+            Text(
+                text = tab.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = iconColor,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** Элемент вкладки на плавающей панели (только иконка). */
+@Composable
+private fun FloatingBottomTabItem(
+    tab: MainTab,
+    selected: Boolean,
+    onClick: () -> Unit,
+    badge: String? = null
+) {
+    val iconColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        Modifier
+            .size(52.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (badge != null) {
+            BadgedBox(
+                badge = { Badge { Text(badge) } }
+            ) {
+                Icon(tab.icon, contentDescription = tab.label, tint = iconColor, modifier = Modifier.size(24.dp))
+            }
+        } else {
+            Icon(tab.icon, contentDescription = tab.label, tint = iconColor, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/** Кнопка нового поста в центре панели. */
+@Composable
+private fun NewPostButton(onClick: () -> Unit, small: Boolean = false) {
+    Button(
+        onClick = onClick,
+        shape = CircleShape,
+        modifier = Modifier
+            .size(if (small) 44.dp else 56.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp)
         )
     }
 }

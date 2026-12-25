@@ -94,6 +94,8 @@
     <string name="admin_post_composer_placeholder">Post text…</string>
     <string name="admin_post_published">Post published</string>
 
+    <string name="admin_post_markdown">Markdown</string>
+
     <string name="admin_reports_loading">Loading reports…</string>
     <string name="admin_reports_empty_title">No reports</string>
     <string name="admin_reports_empty_subtitle">No reports in this category yet</string>

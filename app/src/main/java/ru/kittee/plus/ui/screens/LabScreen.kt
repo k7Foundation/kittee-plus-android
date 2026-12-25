@@ -18,12 +18,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Smartphone
@@ -47,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import ru.kittee.plus.R
 import ru.kittee.plus.data.LabPrefs
 import ru.kittee.plus.ui.components.InfoBanner
@@ -69,6 +76,7 @@ fun LabScreen(onBack: () -> Unit) {
     var enabled by remember(context) { mutableStateOf(LabPrefs.isThreeDEmojiEnabled(context)) }
     var overridden by remember(context) { mutableStateOf(LabPrefs.hasOverride(context)) }
     var hideAllStrings by remember(context) { mutableStateOf(LabPrefs.isHideAllStringsEnabled(context)) }
+    var tabLayout by remember(context) { mutableStateOf(LabPrefs.tabLayout(context)) }
 
     Scaffold(topBar = { SettingsTopBar("Lab", onBack) }) { padding ->
         Column(
@@ -332,7 +340,155 @@ fun LabScreen(onBack: () -> Unit) {
                     )
                 }
             }
+
+            // Макет вкладок (Lower nav bar layout).
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(R.string.tab_layout_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.tab_layout_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TabLayoutOption(
+                            value = LabPrefs.TAB_LAYOUT_REGULAR,
+                            selected = tabLayout == LabPrefs.TAB_LAYOUT_REGULAR,
+                            title = stringResource(R.string.tab_layout_regular),
+                            subtitle = stringResource(R.string.tab_layout_regular_subtitle),
+                            onClick = {
+                                LabPrefs.setTabLayout(context, LabPrefs.TAB_LAYOUT_REGULAR)
+                                tabLayout = LabPrefs.TAB_LAYOUT_REGULAR
+                            }
+                        )
+                        TabLayoutOption(
+                            value = LabPrefs.TAB_LAYOUT_FLOATING,
+                            selected = tabLayout == LabPrefs.TAB_LAYOUT_FLOATING,
+                            title = stringResource(R.string.tab_layout_floating),
+                            subtitle = stringResource(R.string.tab_layout_floating_subtitle),
+                            onClick = {
+                                LabPrefs.setTabLayout(context, LabPrefs.TAB_LAYOUT_FLOATING)
+                                tabLayout = LabPrefs.TAB_LAYOUT_FLOATING
+                            }
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    // Визуальный превью выбранного макета.
+                    TabLayoutPreview(layout = tabLayout)
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun TabLayoutOption(
+    value: String,
+    selected: Boolean,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(4.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabLayoutPreview(layout: String) {
+    val floating = layout == LabPrefs.TAB_LAYOUT_FLOATING
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().height(70.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PreviewTab(icon = Icons.Rounded.Home, selected = true)
+            PreviewTab(icon = Icons.Rounded.Chat, selected = false)
+            PreviewTab(icon = Icons.Rounded.Notifications, selected = false)
+            PreviewTab(icon = Icons.Rounded.Person, selected = false)
+            if (!floating) {
+                NewPostPreview()
+            } else {
+                NewPostPreview(small = true)
+            }
+            PreviewTab(icon = Icons.Rounded.Home, selected = false)
+            PreviewTab(icon = Icons.Rounded.Chat, selected = false)
+            PreviewTab(icon = Icons.Rounded.Notifications, selected = false)
+            PreviewTab(icon = Icons.Rounded.Person, selected = false)
+        }
+    }
+}
+
+@Composable
+private fun PreviewTab(icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp)
+    )
+}
+
+@Composable
+private fun NewPostPreview(small: Boolean = false) {
+    Surface(
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        modifier = Modifier.size(if (small) 40.dp else 48.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

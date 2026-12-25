@@ -17,6 +17,10 @@
     <string name="feed_new_post_title">Новая публикация</string>
     <string name="feed_new_post_subtitle">Публикация создаётся из мобильного клиента Kittee Plus</string>
     <string name="feed_post_hint">Что нового?</string>
+    <string name="wysiwyg_bold">Полужирный</string>
+    <string name="wysiwyg_italic">Курсив</string>
+    <string name="wysiwyg_code">Код</string>
+    <string name="wysiwyg_link">Ссылка</string>
     <string name="comments_title">Комментарии</string>
     <string name="comments_hint">Ваш комментарий…</string>
     <string name="comments_send">Отправить комментарий</string>

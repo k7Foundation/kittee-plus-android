@@ -38,7 +38,10 @@ import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -61,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -78,6 +82,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import ru.kittee.plus.R
+import ru.kittee.plus.data.ClientUpdateInfo
 import ru.kittee.plus.data.LikedPostsStore
 import ru.kittee.plus.data.MediaUrl
 import ru.kittee.plus.data.PostDto
@@ -457,6 +462,7 @@ fun PostCard(
     val authorModifier = if (onAuthorClick != null) {
         Modifier.clip(CircleShape).clickable(onClick = onAuthorClick)
     } else Modifier
+    val clientUpdate = post.clientUpdateInfo()
 
     Card(
         modifier = modifier
@@ -523,7 +529,7 @@ fun PostCard(
                 }
             }
 
-            val bodyHtml = post.bodyHtml?.takeIf { it.isNotBlank() }
+            val bodyHtml = post.bodyHtml?.takeIf { it.isNotBlank() }?.let { stripClientUpdateButton(it) }
             if (bodyHtml != null) {
                 Spacer(Modifier.height(12.dp))
                 PostBodyHtml(html = bodyHtml)
@@ -534,6 +540,11 @@ fun PostCard(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+            }
+
+            clientUpdate?.let { update ->
+                Spacer(Modifier.height(12.dp))
+                ClientUpdatePostButton(update = update)
             }
 
             if (images.isNotEmpty()) {
@@ -649,6 +660,50 @@ private fun PostBodyHtml(html: String) {
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurface
     )
+}
+
+/** Удаляет серверную кнопку {@code <button class="client-update-button">} из body_html,
+ * чтобы клиент отобразил свою M3-кнопку обновления вместо вшитой HTML-кнопки. */
+private fun stripClientUpdateButton(html: String): String {
+    return Regex("""(?s)<button\b[^>]*\bclass="client-update-button"[^>]*>.*?</button>""").replace(html, "")
+}
+
+/** Кнопка обновления клиента в посте: при нажатии открывает ссылку на скачивание.
+ * URL открывается только по явному действию пользователя, автооткрытия нет. */
+@Composable
+private fun ClientUpdatePostButton(update: ClientUpdateInfo) {
+    val context = LocalContext.current
+    val hasUrl = update.url?.isNotBlank() == true
+    Button(
+        onClick = {
+            if (hasUrl) {
+                val url = update.url!!
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        },
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().height(44.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (hasUrl) tr(R.string.update_download) else tr(R.string.update_menu_title),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
 }
 
 /** Счётчик в шапке профиля (публикации, подписчики, подписки). */

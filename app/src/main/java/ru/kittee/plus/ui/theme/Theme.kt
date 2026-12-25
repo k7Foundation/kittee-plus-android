@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import ru.kittee.plus.data.AppSettings
 import ru.kittee.plus.data.LabPrefs
 import ru.kittee.plus.ui.i18n.LocalHideAllStrings
 
@@ -49,6 +50,8 @@ fun KitteePlusTheme(
     val use3DEmoji = remember(context) { mutableStateOf(LabPrefs.isThreeDEmojiEnabled(context)) }
     // «Забавные настройки»: скрытие всех строк интерфейса вне Lab.
     val hideStrings = remember(context) { mutableStateOf(LabPrefs.isHideAllStringsEnabled(context)) }
+    val settingsPrefs = remember(context) { AppSettings.prefs(context) }
+    val amoled = remember(context) { mutableStateOf(AppSettings.isAmoledEnabled(context)) }
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == LabPrefs.KEY_THREE_D_EMOJI) {
@@ -61,12 +64,22 @@ fun KitteePlusTheme(
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+    DisposableEffect(settingsPrefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == AppSettings.KEY_AMOLED) {
+                amoled.value = AppSettings.isAmoledEnabled(context)
+            }
+        }
+        settingsPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     // Любая ошибка загрузки кастомных шрифтов на конкретном устройстве/OEM не должна
     // ронять приложение — в этом случае откатываемся на стандартную типографику Material.
     val typography = remember(context, use3DEmoji.value) {
         runCatching { kitteeTypography(context, use3DEmoji.value) }.getOrDefault(Typography())
     }
     val colorScheme = when {
+        amoled.value -> KitteeAmoledColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }

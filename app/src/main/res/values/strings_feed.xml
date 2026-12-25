@@ -17,6 +17,10 @@
     <string name="feed_new_post_title">New post</string>
     <string name="feed_new_post_subtitle">Posted from the Kittee Plus mobile client</string>
     <string name="feed_post_hint">What\'s new?</string>
+    <string name="wysiwyg_bold">Bold</string>
+    <string name="wysiwyg_italic">Italic</string>
+    <string name="wysiwyg_code">Code</string>
+    <string name="wysiwyg_link">Link</string>
     <string name="comments_title">Comments</string>
     <string name="comments_hint">Your comment…</string>
     <string name="comments_send">Send comment</string>

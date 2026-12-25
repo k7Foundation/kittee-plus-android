@@ -89,3 +89,18 @@ val KitteeDarkColorScheme = androidx.compose.material3.darkColorScheme(
     surfaceContainerHigh = Color(0xFF242C34),
     surfaceContainerHighest = Color(0xFF2E3740)
 )
+
+// AMOLED-тема: тёмная схема с чистым чёрным фоном и почти чёрными поверхностями.
+val KitteeAmoledColorScheme = KitteeDarkColorScheme.copy(
+    background = Color(0xFF000000),
+    surface = Color(0xFF000000),
+    surfaceDim = Color(0xFF000000),
+    surfaceBright = Color(0xFF232323),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF070707),
+    surfaceContainer = Color(0xFF0D0D0D),
+    surfaceContainerHigh = Color(0xFF141414),
+    surfaceContainerHighest = Color(0xFF1C1C1C),
+    surfaceVariant = Color(0xFF1F1F1F),
+    outlineVariant = Color(0xFF2C2C2C)
+)

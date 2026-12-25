@@ -334,16 +334,20 @@ fun ChatRoomScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(chat.titleValue(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InitialAvatar(
+                            name = chat.titleValue(),
+                            avatarUrl = chat.avatarUrlValue(),
+                            size = 36.dp,
+                            modifier = Modifier.weight(0f)
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            if (chat.type.equals("group", true)) {
-                                tr(R.string.chats_kind_group)
-                            } else {
-                                tr(R.string.chats_kind_private)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            chat.titleValue(),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                 },

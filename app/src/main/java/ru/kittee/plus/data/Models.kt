@@ -179,7 +179,10 @@ data class PostDto(
     val score: Double? = null,
     val reasons: JsonElement? = null,
     @SerialName("likes_count") val likesCount: Int? = null,
-    @SerialName("comments_count") val commentsCount: Int? = null
+    @SerialName("comments_count") val commentsCount: Int? = null,
+    @SerialName("markdown_enabled") val markdownEnabled: Boolean = false,
+    @SerialName("client_command") val clientCommand: Map<String, JsonElement>? = null,
+    @SerialName("client_commands") val clientCommands: List<ClientCommand>? = null
 ) {
     fun authorUser(): UserDto? = author ?: user
     fun authorIdValue(): Long? = authorId ?: userId ?: author?.id ?: user?.id
@@ -198,6 +201,38 @@ data class PostDto(
     fun commentCountValue(): Int = commentsCount ?: comments.asIntOrNull() ?: 0
     fun likedValue(): Boolean = likedByMe ?: isLiked ?: liked ?: false
     fun imageUrls(): List<String> = images.asImageUrlList().mapNotNull { MediaUrl.resolve(it) }
+
+    /** Клиентская команда (Client/Update) из `client_command`/`client_commands` поста. */
+    fun clientUpdateInfo(): ClientUpdateInfo? {
+        val cmd = clientCommand
+        val supported = clientCommands?.firstOrNull { it.supported == true }
+        val param: (String) -> String? = { key ->
+            cmd?.get(key)?.let { if (it is JsonPrimitive) it.contentOrNull else null }?.trim()?.ifBlank { null }
+        }
+        val command = param("command") ?: (supported?.command.takeIf { it == "Client/Update" }) ?: parseShortcodeCommand(body)
+        if (command != "Client/Update") return null
+        val title = param("title").orEmpty()
+        val fallbackText = param("text") ?: cmd?.get("message")?.let { if (it is JsonPrimitive) it.contentOrNull else null }
+        val text = cleanClientUpdateText(body) ?: fallbackText ?: ""
+        val version = param("version") ?: supported?.version
+        val url = sanitizeClientUpdateUrl(param("url") ?: supported?.url)
+        return ClientUpdateInfo(title = title, text = text, version = version, url = url)
+    }
+
+    private fun parseShortcodeCommand(text: String?): String? {
+        val regex = Regex("""(?:@)?#@Client/Update(?:\?([^\s]+))?""")
+        return if (regex.find(text ?: return null) != null) "Client/Update" else null
+    }
+
+    private fun cleanClientUpdateText(message: String?): String? {
+        val cleaned = message?.replace(Regex("""(?:@)?#@Client/Update(?:\?([^\s]+))?"""), "")?.trim()
+        return cleaned?.takeIf { it.isNotBlank() }
+    }
+
+    private fun sanitizeClientUpdateUrl(raw: String?): String? {
+        val url = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        return url.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+    }
 }
 
 @Serializable
@@ -247,16 +282,21 @@ data class ChatDto(
     @SerialName("other_user_id") val otherUserId: Long? = null,
     val members: JsonElement? = null
 ) {
+    /** Отображаемое имя чата: для личного чата — отображаемое имя собеседника (с fallback на логин),
+     * для группового — название группы. Никогда не используется fallback «Чат #XX». */
     fun titleValue(): String =
-        name?.takeIf { it.isNotBlank() }
-            ?: title?.takeIf { it.isNotBlank() }
-            ?: peer?.displayName?.takeIf { it.isNotBlank() }
-            ?: peer?.login?.takeIf { it.isNotBlank() }
-            ?: otherUser?.displayName?.takeIf { it.isNotBlank() }
-            ?: otherUser?.login?.takeIf { it.isNotBlank() }
-            ?: user?.displayName?.takeIf { it.isNotBlank() }
-            ?: user?.login?.takeIf { it.isNotBlank() }
-            ?: AppLocale.get(R.string.common_chat_title, id)
+        when (type.equals("group", ignoreCase = true)) {
+            true -> name?.takeIf { it.isNotBlank() }
+                ?: title?.takeIf { it.isNotBlank() }
+                ?: AppLocale.get(R.string.chats_kind_group)
+            false -> peer?.displayName?.takeIf { it.isNotBlank() }
+                ?: peer?.login?.takeIf { it.isNotBlank() }
+                ?: otherUser?.displayName?.takeIf { it.isNotBlank() }
+                ?: otherUser?.login?.takeIf { it.isNotBlank() }
+                ?: user?.displayName?.takeIf { it.isNotBlank() }
+                ?: user?.login?.takeIf { it.isNotBlank() }
+                ?: AppLocale.get(R.string.common_user_fallback)
+        }
 
     fun avatarUrlValue(): String? =
         peer?.avatarUrl ?: otherUser?.avatarUrl ?: user?.avatarUrl
@@ -428,6 +468,16 @@ data class NotificationDto(
         }
     }
 }
+
+/** Одна клиентская команда из `client_commands`/`client_command`. */
+@Serializable
+data class ClientCommand(
+    val command: String = "",
+    val supported: Boolean = true,
+    val version: String? = null,
+    val url: String? = null,
+    @SerialName("shortcode") val shortcode: String? = null
+)
 
 /** Разобранная команда обновления клиента (`Client/Update`). */
 data class ClientUpdateInfo(

@@ -70,6 +70,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +94,7 @@ import kotlinx.coroutines.launch
 import ru.kittee.plus.BuildConfig
 import ru.kittee.plus.R
 import ru.kittee.plus.data.AppRelease
+import ru.kittee.plus.data.AppSettings
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.PostDto
 import ru.kittee.plus.data.UserDto
@@ -283,7 +285,20 @@ fun ProfileScreen(
                 },
                 actions = {
                     IconButton(onClick = { showSheet = true }) {
-                        Icon(Icons.Rounded.Settings, contentDescription = tr(R.string.profile_menu_open))
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Settings,
+                                    contentDescription = tr(R.string.profile_menu_open),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                     }
                 }
             )
@@ -510,6 +525,32 @@ fun ProfileScreen(
                                         Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(22.dp))
                                     }
                                 }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                        )
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    tr(R.string.amoled_title),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    tr(R.string.amoled_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            trailingContent = {
+                                var amoled by remember { mutableStateOf(AppSettings.isAmoledEnabled(context)) }
+                                Switch(
+                                    checked = amoled,
+                                    onCheckedChange = { value ->
+                                        amoled = value
+                                        AppSettings.setAmoledEnabled(context, value)
+                                    }
+                                )
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
@@ -1020,7 +1061,7 @@ private fun ProfileMenuItem(
         },
         leadingContent = {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.large,
                 color = tint.copy(alpha = 0.14f),
                 contentColor = tint,
                 modifier = Modifier.size(40.dp)

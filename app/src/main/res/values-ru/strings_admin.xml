@@ -94,6 +94,8 @@
     <string name="admin_post_composer_placeholder">Текст публикации…</string>
     <string name="admin_post_published">Пост опубликован</string>
 
+    <string name="admin_post_markdown">Markdown</string>
+
     <string name="admin_reports_loading">Загружаем жалобы…</string>
     <string name="admin_reports_empty_title">Жалоб нет</string>
     <string name="admin_reports_empty_subtitle">В этой категории пока нет обращений</string>

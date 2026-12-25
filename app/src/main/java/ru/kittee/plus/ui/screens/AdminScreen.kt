@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -41,6 +42,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -95,7 +97,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -1327,6 +1328,7 @@ private fun AdminPostComposerSheet(
     var uris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var markdown by remember { mutableStateOf(true) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(
@@ -1358,13 +1360,32 @@ private fun AdminPostComposerSheet(
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = body,
-                onValueChange = { body = it; error = null },
+                onValueChange = { body = it; error = null;
+                    if (body.contains("**") || body.contains("*") || body.contains("`")) {
+                        markdown = true
+                    }
+                },
                 placeholder = { Text(tr(R.string.admin_post_composer_placeholder)) },
                 minLines = 4,
                 maxLines = 8,
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Switch(
+                    checked = markdown,
+                    onCheckedChange = { markdown = it }
+                )
+                Text(
+                    text = tr(R.string.admin_post_markdown),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
             Spacer(Modifier.height(12.dp))
             if (uris.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1433,7 +1454,7 @@ private fun AdminPostComposerSheet(
                         error = null
                         try {
                             val imageIds = uris.map { api.uploadImage(it) }
-                            api.adminCreatePost(body.trim(), imageIds)
+                            api.adminCreatePost(body.trim(), imageIds, markdown = markdown)
                             Toast.makeText(context, AppLocale.get(R.string.admin_post_published), Toast.LENGTH_SHORT).show()
                             onPosted()
                         } catch (e: Exception) {
