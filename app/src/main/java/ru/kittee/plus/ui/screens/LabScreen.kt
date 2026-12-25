@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.kittee.plus.data.LabPrefs
 import ru.kittee.plus.ui.components.InfoBanner
@@ -134,11 +135,11 @@ fun LabScreen(onBack: () -> Unit) {
                     LabInfoRow("Оперативная память", ramText + if (lowRam) " · low-RAM" else "")
                     LabInfoRow(
                         "3D-эмодзи по умолчанию",
-                        if (default3D) "включены (8 ГБ+)" else "выключены"
+                        if (default3D) "включены" else "выключены"
                     )
                     LabInfoRow(
                         "Сейчас используются",
-                        if (enabled) "Noto 3D Emoji" else "Noto Color Emoji (системный)"
+                        if (enabled) "Noto 3D Emoji" else "Noto Color Emoji"
                     )
                 }
             }
@@ -297,13 +298,16 @@ private fun LabInfoRow(label: String, value: String) {
             label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
             modifier = Modifier.weight(1f)
         )
         Spacer(Modifier.width(12.dp))
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            textAlign = TextAlign.End
         )
     }
 }

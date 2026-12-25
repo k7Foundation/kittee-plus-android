@@ -127,7 +127,7 @@ fun AuthScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
@@ -323,9 +323,22 @@ fun AuthScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { onOpenLegal("privacy") }) { Text("Конфиденциальность") }
-                TextButton(onClick = { onOpenLegal("terms") }) { Text("Условия использования") }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(
+                    onClick = { onOpenLegal("privacy") },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Конфиденциальность", style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                }
+                TextButton(
+                    onClick = { onOpenLegal("terms") },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Условия использования", style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                }
             }
             Spacer(Modifier.height(16.dp))
         }
