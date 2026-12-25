@@ -19,10 +19,16 @@ import kotlinx.coroutines.launch
 import ru.kittee.plus.data.FeedMode
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
+import ru.kittee.plus.data.LikedPostsStore
 import ru.kittee.plus.data.PostDto
 import ru.kittee.plus.data.userMessage
 
 private const val FEED_PAGE_SIZE = 20
+
+private fun orderForDisplay(mode: FeedMode, posts: List<PostDto>): List<PostDto> =
+    // В любимой ленте и рекомендациях посты, которые уже понравились,
+    // не должны висеть наверху; публичная лента остаётся хронологической.
+    if (mode == FeedMode.PUBLIC) posts else posts.sortedBy { LikedPostsStore.isLiked(it) }
 
 data class FeedUiState(
     val mode: FeedMode = FeedMode.FOR_YOU,
@@ -95,7 +101,7 @@ class FeedViewModel(repo: KitteeRepository) : ViewModel() {
                 _state.update { current ->
                     if (reset) {
                         current.copy(
-                            posts = fresh.distinctBy { it.id },
+                            posts = orderForDisplay(mode, fresh.distinctBy { it.id }),
                             loading = false,
                             loadingMore = false,
                             error = null,
@@ -105,7 +111,7 @@ class FeedViewModel(repo: KitteeRepository) : ViewModel() {
                         )
                     } else {
                         current.copy(
-                            posts = (current.posts + fresh).distinctBy { it.id },
+                            posts = orderForDisplay(mode, (current.posts + fresh).distinctBy { it.id }),
                             loading = false,
                             loadingMore = false,
                             error = null,
@@ -143,9 +149,11 @@ class FeedViewModel(repo: KitteeRepository) : ViewModel() {
     fun toggleLike(post: PostDto) {
         viewModelScope.launch {
             val current = _state.value.posts.firstOrNull { it.id == post.id } ?: return@launch
-            val wasLiked = current.likedValue()
+            val wasLiked = LikedPostsStore.isLiked(current)
+            val nextLiked = !wasLiked
+            LikedPostsStore.setLiked(current.id, nextLiked)
             val optimistic = current.copy(
-                likedByMe = !wasLiked,
+                likedByMe = nextLiked,
                 isLiked = null,
                 liked = null,
                 likesCount = (current.likeCountValue() + if (wasLiked) -1 else 1).coerceAtLeast(0)
@@ -153,7 +161,9 @@ class FeedViewModel(repo: KitteeRepository) : ViewModel() {
             _state.update { s -> s.copy(posts = s.posts.map { if (it.id == current.id) optimistic else it }) }
             try {
                 if (wasLiked) api.unlikePost(current.id) else api.likePost(current.id)
+                LikedPostsStore.setLiked(current.id, nextLiked)
             } catch (e: Exception) {
+                LikedPostsStore.setLiked(current.id, wasLiked)
                 _state.update { s ->
                     s.copy(
                         posts = s.posts.map { if (it.id == current.id) current else it },

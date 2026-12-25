@@ -1,8 +1,30 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+// Ключ подписи релизных APK не хранится в репозитории: в CI он приходит из
+// GitHub Secrets (KITTEE_RELEASE_*), локально — из keystore.properties в корне
+// проекта (файл в .gitignore) или переменных окружения KITTEE_KEYSTORE_*.
+val keystoreProps = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+
+fun signingValue(envName: String, propName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(propName)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFilePath = signingValue("KITTEE_KEYSTORE_FILE", "storeFile")
+val releaseStorePassword = signingValue("KITTEE_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("KITTEE_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("KITTEE_KEY_PASSWORD", "keyPassword")
+val releaseStoreFile = releaseStoreFilePath?.let { rootProject.file(it) }
+val hasReleaseSigning = releaseStoreFile?.isFile == true &&
+    releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
 
 android {
     namespace = "ru.kittee.plus"
@@ -27,8 +49,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

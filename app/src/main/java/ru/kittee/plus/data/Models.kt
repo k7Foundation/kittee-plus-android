@@ -229,6 +229,8 @@ data class ChatDto(
     val name: String? = null,
     val title: String? = null,
     @SerialName("last_message") val lastMessage: JsonElement? = null,
+    @SerialName("last_at") val lastAt: String? = null,
+    @SerialName("last_message_at") val lastMessageAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     val user: UserDto? = null,
@@ -239,8 +241,15 @@ data class ChatDto(
     val members: JsonElement? = null
 ) {
     fun titleValue(): String =
-        name ?: title ?: peer?.displayName ?: peer?.login ?: otherUser?.displayName
-        ?: otherUser?.login ?: user?.displayName ?: user?.login ?: AppLocale.get(R.string.common_chat_title, id)
+        name?.takeIf { it.isNotBlank() }
+            ?: title?.takeIf { it.isNotBlank() }
+            ?: peer?.displayName?.takeIf { it.isNotBlank() }
+            ?: peer?.login?.takeIf { it.isNotBlank() }
+            ?: otherUser?.displayName?.takeIf { it.isNotBlank() }
+            ?: otherUser?.login?.takeIf { it.isNotBlank() }
+            ?: user?.displayName?.takeIf { it.isNotBlank() }
+            ?: user?.login?.takeIf { it.isNotBlank() }
+            ?: AppLocale.get(R.string.common_chat_title, id)
 
     fun avatarUrlValue(): String? =
         peer?.avatarUrl ?: otherUser?.avatarUrl ?: user?.avatarUrl
@@ -253,7 +262,7 @@ data class ChatDto(
         else -> null
     }
 
-    fun timestampValue(): String? = updatedAt ?: createdAt
+    fun timestampValue(): String? = lastAt ?: lastMessageAt ?: updatedAt ?: createdAt
 
     /** Бейджи собеседника/создателя чата (из вложенного пользователя). */
     fun peerBadgeUrls(): List<String> =

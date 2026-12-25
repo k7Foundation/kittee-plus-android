@@ -280,13 +280,6 @@ fun ProfileScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        if (ownProfile != null) refreshing = true else loadingProfile = true
-                        reloadKey++
-                        app.refreshMe()
-                    }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.common_refresh_profile))
-                    }
                     IconButton(onClick = { showSheet = true }) {
                         Icon(Icons.Rounded.Settings, contentDescription = tr(R.string.profile_menu_open))
                     }

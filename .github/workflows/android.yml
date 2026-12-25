@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Assemble debug APK
+    name: Assemble signed release APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -70,20 +70,66 @@ jobs:
           echo "Could not generate a unique tag" >&2
           exit 1
 
-      - name: Build debug APK
+      - name: Prepare release signing key
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KITTEE_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KITTEE_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KITTEE_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KITTEE_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets are not configured" >&2
+            exit 1
+          fi
+          KEYSTORE_FILE="$RUNNER_TEMP/kittee-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+          chmod 600 "$KEYSTORE_FILE"
+          {
+            echo "KITTEE_KEYSTORE_FILE=$KEYSTORE_FILE"
+            echo "KITTEE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "KITTEE_KEY_ALIAS=$KEY_ALIAS"
+            echo "KITTEE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
         env:
           RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
-        run: ./gradlew :app:assembleDebug --stacktrace --console=plain -PkitteeReleaseTag="${RELEASE_TAG:-dev}"
+        run: ./gradlew :app:assembleRelease --stacktrace --console=plain -PkitteeReleaseTag="${RELEASE_TAG:-dev}"
 
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --console=plain
 
-      - name: Upload debug APK
+      - name: Verify signed release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$apk" ]; then
+            echo "Signed release APK not found: $apk" >&2
+            exit 1
+          fi
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          ZIPALIGN="$(find "$SDK_ROOT/build-tools" -name zipalign -type f | sort -V | tail -n 1)"
+          echo "Using apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$apk"
+          certs="$("$APKSIGNER" verify --print-certs "$apk")"
+          if ! printf '%s' "$certs" | grep -q "CN=Kittee Foundation"; then
+            echo "APK is not signed with the Kittee release key" >&2
+            exit 1
+          fi
+          "$ZIPALIGN" -c -v 4 "$apk" >/dev/null
+          unzip -t "$apk" >/dev/null
+          echo "APK verified successfully ($(stat -c%s "$apk") bytes)"
+
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: kittee-plus-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
+          name: kittee-plus-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
 
   prerelease:
     name: Create pre-release
@@ -93,11 +139,29 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: Download debug APK
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Download signed release APK
         uses: actions/download-artifact@v4
         with:
-          name: kittee-plus-debug-apk
+          name: kittee-plus-release-apk
           path: dist
+
+      - name: Create annotated tag
+        shell: bash
+        env:
+          TAG: ${{ needs.build.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Аннотированный тег хранит дату создания тега (а не коммита),
+          # поэтому новый релиз всегда оказывается сверху списка релизов.
+          git tag -a "$TAG" -m "Kittee Plus pre-release $TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
 
       - name: Publish GitHub pre-release
         shell: bash
@@ -106,16 +170,16 @@ jobs:
           TAG: ${{ needs.build.outputs.release_tag }}
         run: |
           set -euo pipefail
-          apk=$(find dist -name '*.apk' | head -n 1)
+          apk=$(find dist -name 'app-release.apk' | head -n 1)
           if [ -z "$apk" ]; then
-            echo "APK artifact not found" >&2
+            echo "Signed release APK artifact not found" >&2
             exit 1
           fi
-          cp "$apk" "dist/kittee-plus-${TAG}.apk"
+          mv "$apk" "dist/kittee-plus-${TAG}.apk"
           notes=$(printf 'Automatic pre-release from commit %s.\n\nBuild tag: %s' "${GITHUB_SHA:0:7}" "$TAG")
           gh release create "$TAG" "dist/kittee-plus-${TAG}.apk" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
+            --verify-tag \
             --title "$TAG" \
             --notes "$notes" \
             --prerelease

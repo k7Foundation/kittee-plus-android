@@ -379,7 +379,7 @@ class KitteeRepository(private val context: Context) {
                 }
                 val array = runCatching { json.parseToJsonElement(response.body.string()) as? JsonArray }.getOrNull()
                     ?: return@use null
-                array.mapNotNull { it as? JsonObject }
+                val releases = array.mapNotNull { it as? JsonObject }
                     .filter { (it["draft"] as? JsonPrimitive)?.booleanOrNull != true }
                     .mapNotNull { obj ->
                         val tag = (obj["tag_name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -388,14 +388,18 @@ class KitteeRepository(private val context: Context) {
                             ?.mapNotNull { it as? JsonObject }
                             ?.firstOrNull { (((it["name"] as? JsonPrimitive)?.contentOrNull) ?: "").endsWith(".apk", ignoreCase = true) }
                             ?.let { (it["browser_download_url"] as? JsonPrimitive)?.contentOrNull }
+                        val publishedAt = (obj["published_at"] as? JsonPrimitive)?.contentOrNull
+                        val createdAt = (obj["created_at"] as? JsonPrimitive)?.contentOrNull
                         AppRelease(
                             tag = tag,
                             htmlUrl = htmlUrl,
                             apkUrl = apkUrl,
-                            publishedAt = (obj["published_at"] as? JsonPrimitive)?.contentOrNull
-                        )
+                            publishedAt = publishedAt
+                        ) to (publishedAt ?: createdAt ?: "")
                     }
-                    .firstOrNull()
+                // Порядок ответа GitHub зависит от даты тега/коммита, а не от
+                // времени публикации, поэтому явно берём самый свежий релиз.
+                releases.maxByOrNull { it.second }?.first
             }
         } catch (e: ApiException) {
             throw e
@@ -481,9 +485,11 @@ class KitteeApi(private val repo: KitteeRepository) {
     /** Последние публикации пользователя (`GET /api/v1/users/{id}/posts`). */
     suspend fun userPosts(id: Long): List<PostDto> {
         val root = repo.request("GET", "/users/$id/posts")
-        return repo.parseList(root, "posts", "items").mapNotNull { el ->
+        val posts = repo.parseList(root, "posts", "items").mapNotNull { el ->
             runCatching { decode<PostDto>(el) }.getOrNull()
         }
+        LikedPostsStore.seedFrom(posts)
+        return posts
     }
 
     /**
@@ -561,9 +567,11 @@ class KitteeApi(private val repo: KitteeRepository) {
         }
         val auth = mode != FeedMode.PUBLIC
         val root = repo.request("GET", path, auth = auth)
-        return repo.parseList(root, "posts", "items", "feed", "recommendations").mapNotNull { el ->
+        val posts = repo.parseList(root, "posts", "items", "feed", "recommendations").mapNotNull { el ->
             runCatching { decode<PostDto>(el) }.getOrNull()
         }
+        LikedPostsStore.seedFrom(posts)
+        return posts
     }
 
     suspend fun createPost(body: String, imageIds: List<Long>): JsonElement {
@@ -604,7 +612,9 @@ class KitteeApi(private val repo: KitteeRepository) {
         val root = repo.request("GET", "/public/users/${URLEncoder.encode(clean, "UTF-8")}")
         val obj = root as? JsonObject
         val inner = (obj?.get("user") ?: obj?.get("profile") ?: obj?.get("data")) as? JsonObject
-        return decode(inner ?: root)
+        val user = decode<UserDto>(inner ?: root)
+        LikedPostsStore.seedFrom(user.postsList.orEmpty())
+        return user
     }
 
     // --- Подписки (взаимная подписка автоматически создаёт дружбу на сервере) ---
@@ -658,16 +668,23 @@ class KitteeApi(private val repo: KitteeRepository) {
 
     suspend fun chats(): List<ChatDto> {
         val root = repo.request("GET", "/chats")
-        return repo.parseList(root, "chats", "items").mapNotNull { el ->
+        val chats = repo.parseList(root, "chats", "items").mapNotNull { el ->
             runCatching { decode<ChatDto>(el) }.getOrNull()
         }
+        return chats.sortedWith(
+            compareByDescending<ChatDto> { it.timestampValue() ?: "" }
+                .thenByDescending { it.id }
+        )
     }
 
     suspend fun messages(chatId: Long): List<MessageDto> {
         val root = repo.request("GET", "/chats/$chatId/messages")
-        return repo.parseList(root, "messages", "items").mapNotNull { el ->
+        val messages = repo.parseList(root, "messages", "items").mapNotNull { el ->
             runCatching { decode<MessageDto>(el) }.getOrNull()
         }
+        // Сервер отдаёт последние 50 сообщений от новых к старым; в чате
+        // показываем их по порядку, чтобы новые были внизу.
+        return messages.sortedBy { it.id }
     }
 
     suspend fun sendMessage(chatId: Long, body: String): JsonElement =

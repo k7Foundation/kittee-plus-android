@@ -105,12 +105,7 @@ fun ChatsScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(tr(R.string.chats_title)) },
-                actions = {
-                    IconButton(onClick = { viewModel.loadChats() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.chats_refresh))
-                    }
-                }
+                title = { Text(tr(R.string.chats_title)) }
             )
         },
         floatingActionButton = {
@@ -329,7 +324,7 @@ fun ChatRoomScreen(
     DisposableEffect(chat.id) {
         onDispose { viewModel.closeChat() }
     }
-    LaunchedEffect(ui.messages.size) {
+    LaunchedEffect(ui.messages.lastOrNull()?.id, chat.id) {
         if (ui.messages.isNotEmpty()) {
             runCatching { listState.animateScrollToItem(ui.messages.lastIndex) }
         }
@@ -355,11 +350,6 @@ fun ChatRoomScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr(R.string.common_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshMessages() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.chats_refresh_messages))
                     }
                 }
             )

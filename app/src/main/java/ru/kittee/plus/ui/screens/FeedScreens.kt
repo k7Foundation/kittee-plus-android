@@ -97,6 +97,7 @@ import ru.kittee.plus.data.CommentDto
 import ru.kittee.plus.data.FeedMode
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
+import ru.kittee.plus.data.LikedPostsStore
 import ru.kittee.plus.data.PostDto
 import ru.kittee.plus.data.UserDto
 import ru.kittee.plus.data.asIntOrNull
@@ -163,12 +164,7 @@ fun FeedScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(tr(R.string.feed_title)) },
-                actions = {
-                    IconButton(onClick = { feedViewModel.refresh() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.feed_refresh))
-                    }
-                }
+                title = { Text(tr(R.string.feed_title)) }
             )
         }
     ) { innerPadding ->
@@ -762,9 +758,6 @@ fun PublicProfileScreen(
                             Icon(Icons.Rounded.Flag, contentDescription = tr(R.string.report_action_user))
                         }
                     }
-                    IconButton(onClick = { reloadKey++ }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.common_refresh_profile))
-                    }
                 }
             )
         }
@@ -996,18 +989,26 @@ fun PostCardWithLocalLike(
         post = current,
         currentUserId = currentUserId,
         onLike = {
-            val wasLiked = current.likedValue()
             val previous = current
+            val postId = current.id
+            val wasLiked = LikedPostsStore.isLiked(current)
+            val nextLiked = !wasLiked
+            LikedPostsStore.setLiked(postId, nextLiked)
             current = current.copy(
-                likedByMe = !wasLiked,
+                likedByMe = nextLiked,
                 isLiked = null,
                 liked = null,
                 likesCount = (current.likeCountValue() + if (wasLiked) -1 else 1).coerceAtLeast(0)
             )
             scope.launch {
                 runCatching {
-                    if (wasLiked) api.unlikePost(current.id) else api.likePost(current.id)
-                }.onFailure { current = previous }
+                    if (wasLiked) api.unlikePost(postId) else api.likePost(postId)
+                }.onSuccess {
+                    LikedPostsStore.setLiked(postId, nextLiked)
+                }.onFailure {
+                    LikedPostsStore.setLiked(postId, wasLiked)
+                    current = previous
+                }
             }
         },
         onComments = { onOpenPost(current) },

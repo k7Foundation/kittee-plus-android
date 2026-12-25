@@ -89,9 +89,6 @@ fun NotificationsScreen(viewModel: NotificationsViewModel) {
                             Icon(Icons.Rounded.DoneAll, contentDescription = tr(R.string.notif_mark_all))
                         }
                     }
-                    IconButton(onClick = { viewModel.refresh() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = tr(R.string.notif_refresh))
-                    }
                 }
             )
         }

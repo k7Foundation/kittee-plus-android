@@ -22,6 +22,7 @@ import ru.kittee.plus.data.InstanceConfig
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
 import ru.kittee.plus.data.LegalMeta
+import ru.kittee.plus.data.LikedPostsStore
 import ru.kittee.plus.data.LegalPrefs
 import ru.kittee.plus.data.OFFICIAL_INSTANCE_ID
 import ru.kittee.plus.data.UserDto
@@ -183,6 +184,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         if (instanceId == repo.activeId()) return
         viewModelScope.launch {
             repo.setActive(instanceId)
+            LikedPostsStore.clear()
             pendingCredentials = null
             val newToken = repo.token()
             _state.update {
@@ -254,6 +256,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         _state.update { it.copy(instances = repo.instances()) }
         if (wasActive) {
             repo.setActive(OFFICIAL_INSTANCE_ID)
+            LikedPostsStore.clear()
             val newToken = repo.token()
             _state.update {
                 it.copy(
@@ -560,6 +563,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun logout() {
         repo.clearToken()
+        LikedPostsStore.clear()
         pendingCredentials = null
         _state.update {
             it.copy(

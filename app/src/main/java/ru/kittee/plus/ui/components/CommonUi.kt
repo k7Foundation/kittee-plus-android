@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import ru.kittee.plus.R
+import ru.kittee.plus.data.LikedPostsStore
 import ru.kittee.plus.data.MediaUrl
 import ru.kittee.plus.data.PostDto
 import ru.kittee.plus.data.formatUtc
@@ -436,7 +438,8 @@ fun PostCard(
     modifier: Modifier = Modifier
 ) {
     var previewUrl by remember(post.id) { mutableStateOf<String?>(null) }
-    val liked = post.likedValue()
+    val likedOverrides by LikedPostsStore.liked.collectAsState()
+    val liked = likedOverrides[post.id] ?: post.likedValue()
     val likeTint by animateColorAsState(
         targetValue = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
         label = "likeTint"
