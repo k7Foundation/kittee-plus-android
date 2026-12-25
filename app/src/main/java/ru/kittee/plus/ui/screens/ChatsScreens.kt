@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -114,7 +115,11 @@ fun ChatsScreen(
             )
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        PullToRefreshBox(
+            isRefreshing = ui.loading && ui.chats.isNotEmpty(),
+            onRefresh = { viewModel.loadChats() },
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
+        ) {
             when {
                 ui.loading && ui.chats.isEmpty() -> KitteeLoading(tr(R.string.chats_loading))
                 ui.error != null && ui.chats.isEmpty() -> KitteeError(
@@ -399,7 +404,11 @@ fun ChatRoomScreen(
             }
         }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        PullToRefreshBox(
+            isRefreshing = ui.messagesLoading && ui.messages.isNotEmpty(),
+            onRefresh = { viewModel.refreshMessages() },
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
             when {
                 ui.messagesLoading && ui.messages.isEmpty() -> KitteeLoading(tr(R.string.chats_messages_loading))
                 ui.messagesError != null && ui.messages.isEmpty() -> KitteeError(

@@ -48,4 +48,15 @@
     <string name="app_email_confirmed_signing_in">Почта подтверждена! Выполняем вход…</string>
     <string name="app_email_confirmed_sign_in">Почта подтверждена — войдите в аккаунт.</string>
     <string name="app_email_confirmed">Почта подтверждена.</string>
+    <string name="update_menu_title">Проверить обновления</string>
+    <string name="update_menu_subtitle">Текущая сборка: %1$s</string>
+    <string name="update_menu_checking">Проверяем обновления…</string>
+    <string name="update_dialog_title">Обновления приложения</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_error">Не удалось проверить обновления: %1$s</string>
+    <string name="update_no_releases">Опубликованных релизов пока нет.</string>
+    <string name="update_up_to_date">У вас последняя версия (%1$s).</string>
+    <string name="update_dev_build">Локальная dev-сборка. Последний релиз: %1$s.</string>
+    <string name="update_available">Установлено: %1$s\nПоследний релиз: %2$s</string>
+    <string name="update_download">Скачать</string>
 </resources>

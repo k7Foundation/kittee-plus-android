@@ -6,6 +6,8 @@
 
 package ru.kittee.plus.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +59,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,7 +79,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import ru.kittee.plus.BuildConfig
 import ru.kittee.plus.R
+import ru.kittee.plus.data.AppRelease
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.formatUtc
 import ru.kittee.plus.data.userMessage
@@ -111,6 +116,11 @@ fun ProfileScreen(
     var showChangePassword by remember { mutableStateOf(false) }
     var avatarBusy by remember { mutableStateOf(false) }
     var bannerBusy by remember { mutableStateOf(false) }
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateRelease by remember { mutableStateOf<AppRelease?>(null) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var profileRefreshing by remember { mutableStateOf(false) }
     // Секретный жест: 10 быстрых нажатий на шапку профиля открывают Kittee Lab.
     var labTaps by remember { mutableIntStateOf(0) }
     var lastLabTapAt by remember { mutableLongStateOf(0L) }
@@ -187,10 +197,19 @@ fun ProfileScreen(
             )
         }
     ) { innerPadding ->
-    Column(
+    PullToRefreshBox(
+        isRefreshing = profileRefreshing,
+        onRefresh = {
+            profileRefreshing = true
+            app.refreshMe { profileRefreshing = false }
+        },
         modifier = Modifier
             .fillMaxSize()
             .padding(innerPadding)
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(bottom = 32.dp)
     ) {
@@ -415,6 +434,33 @@ fun ProfileScreen(
                 )
                 ProfileMenuDivider()
                 ProfileMenuItem(
+                    icon = Icons.Rounded.Refresh,
+                    title = tr(R.string.update_menu_title),
+                    subtitle = if (updateChecking) {
+                        tr(R.string.update_menu_checking)
+                    } else {
+                        tr(R.string.update_menu_subtitle, BuildConfig.RELEASE_TAG)
+                    },
+                    onClick = {
+                        if (!updateChecking) {
+                            scope.launch {
+                                updateChecking = true
+                                updateError = null
+                                updateRelease = null
+                                try {
+                                    updateRelease = api.latestRelease()
+                                } catch (e: Exception) {
+                                    updateError = e.userMessage()
+                                } finally {
+                                    updateChecking = false
+                                    showUpdateDialog = true
+                                }
+                            }
+                        }
+                    }
+                )
+                ProfileMenuDivider()
+                ProfileMenuItem(
                     icon = Icons.Rounded.Logout,
                     title = tr(R.string.profile_menu_logout_title),
                     subtitle = tr(R.string.profile_menu_logout_subtitle),
@@ -428,6 +474,7 @@ fun ProfileScreen(
         }
 
         Spacer(Modifier.height(12.dp))
+    }
     }
     }
 
@@ -541,6 +588,47 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showChangePassword = false }, enabled = !busy) { Text(tr(R.string.common_cancel)) }
+            }
+        )
+    }
+    if (showUpdateDialog) {
+        val release = updateRelease
+        val error = updateError
+        val installedTag = BuildConfig.RELEASE_TAG
+        val hasUpdate = error == null && release != null && release.tag != installedTag
+        AlertDialog(
+            onDismissRequest = { showUpdateDialog = false },
+            icon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+            title = { Text(tr(R.string.update_dialog_title)) },
+            text = {
+                Text(
+                    when {
+                        error != null -> tr(R.string.update_error, error)
+                        release == null -> tr(R.string.update_no_releases)
+                        installedTag == "dev" -> tr(R.string.update_dev_build, release.tag)
+                        release.tag == installedTag -> tr(R.string.update_up_to_date, release.tag)
+                        else -> tr(R.string.update_available, installedTag, release.tag)
+                    }
+                )
+            },
+            confirmButton = {
+                if (hasUpdate && release != null) {
+                    TextButton(
+                        onClick = {
+                            val url = release.apkUrl ?: release.htmlUrl
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                            showUpdateDialog = false
+                        }
+                    ) { Text(tr(R.string.update_download)) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUpdateDialog = false }) { Text(tr(R.string.common_close)) }
             }
         )
     }

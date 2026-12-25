@@ -48,4 +48,15 @@
     <string name="app_email_confirmed_signing_in">Email verified! Signing in…</string>
     <string name="app_email_confirmed_sign_in">Email verified — sign in to your account.</string>
     <string name="app_email_confirmed">Email verified.</string>
+    <string name="update_menu_title">Check for updates</string>
+    <string name="update_menu_subtitle">Current build: %1$s</string>
+    <string name="update_menu_checking">Checking for updates…</string>
+    <string name="update_dialog_title">App updates</string>
+    <string name="update_check_failed">Could not check for updates</string>
+    <string name="update_error">Could not check for updates: %1$s</string>
+    <string name="update_no_releases">No releases published yet.</string>
+    <string name="update_up_to_date">You have the latest version (%1$s).</string>
+    <string name="update_dev_build">Local development build. Latest release: %1$s.</string>
+    <string name="update_available">Installed: %1$s\nLatest release: %2$s</string>
+    <string name="update_download">Download</string>
 </resources>

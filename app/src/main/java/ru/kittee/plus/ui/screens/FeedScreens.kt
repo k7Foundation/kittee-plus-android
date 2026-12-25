@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -172,6 +173,11 @@ fun FeedScreen(
                 }
             }
 
+            PullToRefreshBox(
+                isRefreshing = ui.loading && ui.posts.isNotEmpty(),
+                onRefresh = { feedViewModel.refresh() },
+                modifier = Modifier.fillMaxSize()
+            ) {
             when {
                 ui.loading && ui.posts.isEmpty() -> KitteeLoading(tr(R.string.feed_loading))
                 ui.error != null && ui.posts.isEmpty() -> KitteeError(
@@ -228,6 +234,7 @@ fun FeedScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -395,6 +402,7 @@ fun CommentsScreen(
 ) {
     var comments by remember { mutableStateOf<List<CommentDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -403,7 +411,9 @@ fun CommentsScreen(
     val listState = rememberLazyListState()
 
     suspend fun reload() {
+        val hadComments = comments.isNotEmpty()
         loading = comments.isEmpty()
+        refreshing = hadComments
         error = null
         try {
             comments = api.comments(postId)
@@ -411,6 +421,7 @@ fun CommentsScreen(
             error = e.userMessage()
         } finally {
             loading = false
+            refreshing = false
         }
     }
 
@@ -512,6 +523,11 @@ fun CommentsScreen(
                     }
                 }
             }
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = { scope.launch { reload() } },
+                modifier = Modifier.fillMaxSize()
+            ) {
             when {
                 loading -> KitteeLoading(tr(R.string.comments_loading))
                 error != null -> KitteeError(error ?: tr(R.string.common_error), onRetry = { scope.launch { reload() } })
@@ -542,6 +558,7 @@ fun CommentsScreen(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -619,12 +636,13 @@ fun PublicProfileScreen(
     var user by remember { mutableStateOf<UserDto?>(null) }
     var posts by remember { mutableStateOf<List<PostDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var reloadKey by remember { mutableStateOf(0) }
 
     LaunchedEffect(username, reloadKey) {
-        loading = true
+        if (user == null) loading = true else refreshing = true
         error = null
         try {
             val profile = api.publicProfile(username)
@@ -639,6 +657,7 @@ fun PublicProfileScreen(
             error = e.userMessage()
         } finally {
             loading = false
+            refreshing = false
         }
     }
 
@@ -659,13 +678,18 @@ fun PublicProfileScreen(
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = { reloadKey++ },
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
         when {
-            loading -> KitteeLoading(tr(R.string.profile_loading), Modifier.padding(padding))
-            error != null -> KitteeError(error ?: tr(R.string.common_error), modifier = Modifier.padding(padding), onRetry = { reloadKey++ })
+            loading -> KitteeLoading(tr(R.string.profile_loading))
+            error != null -> KitteeError(error ?: tr(R.string.common_error), onRetry = { reloadKey++ })
             user != null -> {
                 val u = user!!
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -753,6 +777,7 @@ fun PublicProfileScreen(
                     }
                 }
             }
+        }
         }
     }
 }

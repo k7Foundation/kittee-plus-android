@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
@@ -360,6 +361,45 @@ class KitteeRepository(private val context: Context) {
         else -> null
     }
 
+    /** Последний опубликованный релиз (включая pre-release) из GitHub Releases. */
+    suspend fun fetchLatestAppRelease(): AppRelease? = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/k7Foundation/kittee-plus-android/releases?per_page=20")
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "KitteePlus-Android")
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw ApiException(response.code, AppLocale.get(R.string.update_check_failed), null)
+                }
+                val array = runCatching { json.parseToJsonElement(response.body.string()) as? JsonArray }.getOrNull()
+                    ?: return@use null
+                array.mapNotNull { it as? JsonObject }
+                    .filter { (it["draft"] as? JsonPrimitive)?.booleanOrNull != true }
+                    .mapNotNull { obj ->
+                        val tag = (obj["tag_name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        val htmlUrl = (obj["html_url"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        val apkUrl = (obj["assets"] as? JsonArray)
+                            ?.mapNotNull { it as? JsonObject }
+                            ?.firstOrNull { (((it["name"] as? JsonPrimitive)?.contentOrNull) ?: "").endsWith(".apk", ignoreCase = true) }
+                            ?.let { (it["browser_download_url"] as? JsonPrimitive)?.contentOrNull }
+                        AppRelease(
+                            tag = tag,
+                            htmlUrl = htmlUrl,
+                            apkUrl = apkUrl,
+                            publishedAt = (obj["published_at"] as? JsonPrimitive)?.contentOrNull
+                        )
+                    }
+                    .firstOrNull()
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw ApiException(0, AppLocale.get(R.string.err_network), null)
+        }
+    }
+
     fun openNotificationSocket(
         listener: WebSocketListener
     ): WebSocket? {
@@ -381,6 +421,8 @@ class KitteeApi(private val repo: KitteeRepository) {
         json.decodeFromJsonElement(kotlinx.serialization.serializer<T>(), element)
 
     suspend fun fetchConfig(url: String): InstanceConfig = repo.fetchConfig(url)
+
+    suspend fun latestRelease(): AppRelease? = repo.fetchLatestAppRelease()
 
     suspend fun login(identifier: String, password: String): LoginResponse {
         val body = buildJsonObject {

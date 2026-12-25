@@ -10,9 +10,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -21,28 +22,24 @@ import ru.kittee.plus.R
 
 /**
  * Фирменный текстовый логотип Kittee Plus (https://kitteeplus.nikiya.xyz/assets/TextLogo.png).
- * Логотип белый, поэтому всегда размещается на синей фирменной подложке.
+ * Размещается без подложки; в светлой теме белый текст перекрашивается в основной цвет,
+ * чтобы логотип оставался читаемым.
  */
 @Composable
 fun KitteeTextLogo(
     modifier: Modifier = Modifier,
-    contentPadding: Dp = 16.dp,
-    containerColor: androidx.compose.ui.graphics.Color =
-        if (isSystemInDarkTheme()) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.primary
+    contentPadding: Dp = 16.dp
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = containerColor,
-        modifier = modifier
-    ) {
-        Image(
-            painter = painterResource(R.drawable.kittee_text_logo),
-            contentDescription = "Kittee Plus",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.padding(contentPadding)
-        )
-    }
+    val light = !isSystemInDarkTheme()
+    Image(
+        painter = painterResource(R.drawable.kittee_text_logo),
+        contentDescription = "Kittee Plus",
+        contentScale = ContentScale.Fit,
+        colorFilter = if (light) {
+            ColorFilter.tint(MaterialTheme.colorScheme.primary, BlendMode.SrcIn)
+        } else null,
+        modifier = modifier.padding(contentPadding)
+    )
 }
 
 /** Знак Kittee Plus без текста (https://kitteeplus.nikiya.xyz/assets/Logo.png). */

@@ -518,8 +518,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun refreshMe() {
-        viewModelScope.launch { refreshMeInternal() }
+    fun refreshMe(onDone: (() -> Unit)? = null) {
+        viewModelScope.launch {
+            refreshMeInternal()
+            onDone?.invoke()
+        }
     }
 
     private suspend fun refreshMeInternal() {

@@ -10,12 +10,19 @@ android {
         version = release(37)
     }
 
+    val releaseTag = (project.findProperty("kitteeReleaseTag") as String?)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?: "dev"
+
     defaultConfig {
         applicationId = "ru.kittee.plus"
         minSdk = 31
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+
+        buildConfigField("String", "RELEASE_TAG", "\"${releaseTag.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -34,6 +41,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     androidResources {
         // Noto 3D Emoji и вариативные шрифты подключаются из assets через Font.Builder.
