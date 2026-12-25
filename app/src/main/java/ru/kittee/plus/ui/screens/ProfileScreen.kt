@@ -66,6 +66,7 @@ import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.components.InitialAvatar
 import ru.kittee.plus.ui.components.InfoBanner
+import ru.kittee.plus.ui.components.KitteeMarkLogo
 
 @Composable
 fun ProfileScreen(
@@ -122,17 +123,12 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(104.dp)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.secondary,
-                                    MaterialTheme.colorScheme.tertiary
-                                )
-                            )
-                        )
-                )
+                        .height(96.dp)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    KitteeMarkLogo(modifier = Modifier.size(56.dp))
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
