@@ -58,6 +58,14 @@ fun Throwable.userMessage(): String = when (this) {
         "chat_request_pending" -> "Запрос на чат ещё не принят — писать можно после принятия"
         "messages_disabled" -> "Пользователь отключил личные сообщения"
         "forbidden_admin" -> "Требуются права администратора"
+        "cannot_remove_own_admin" -> "Нельзя снять права администратора с самого себя"
+        "cannot_ban_self" -> "Нельзя заблокировать самого себя"
+        "invalid_banned_reason" -> "Причина блокировки — не длиннее 500 символов"
+        "invalid_body" -> "Текст публикации: от 1 до 10 000 символов"
+        "too_many_images" -> "Можно прикрепить не более 4 изображений"
+        "invalid_image" -> "Изображение не найдено или уже использовано"
+        "invalid_status" -> "Недопустимый статус"
+        "not_found" -> "Не найдено — возможно, уже удалено"
         "invalid_instance" -> serverMessage
         else -> serverMessage.ifBlank { "Ошибка сервера ($status)" }
     }
@@ -399,6 +407,8 @@ class KitteeApi(private val repo: KitteeRepository) {
 
     suspend fun uploadAvatar(uri: Uri): String? = repo.uploadProfileImage(uri, "/avatar")
 
+    suspend fun uploadImage(uri: Uri): Long = repo.uploadImage(uri)
+
     suspend fun uploadBanner(uri: Uri): String? = repo.uploadProfileImage(uri, "/banner")
 
     suspend fun submitEmail(email: String): JsonElement =
@@ -577,4 +587,104 @@ class KitteeApi(private val repo: KitteeRepository) {
 
     suspend fun revokeBotToken(tokenId: Long): JsonElement =
         repo.request("DELETE", "/mcp/tokens/$tokenId")
+
+    // --- Админ-панель (доступна только при is_admin; сервер отвечает forbidden_admin) ---
+
+    private fun queryString(params: List<Pair<String, String>>): String =
+        params.filter { it.second.isNotBlank() }
+            .joinToString("&") { "${it.first}=${URLEncoder.encode(it.second, "UTF-8")}" }
+
+    suspend fun adminOverview(): AdminOverview =
+        decode(repo.request("GET", "/admin/overview"))
+
+    suspend fun adminUsers(
+        q: String = "",
+        filter: String = "",
+        limit: Int = 30,
+        offset: Int = 0
+    ): AdminUsersPage {
+        val qs = queryString(
+            listOf(
+                "q" to q,
+                "filter" to filter,
+                "limit" to limit.toString(),
+                "offset" to offset.toString()
+            )
+        )
+        return decode(repo.request("GET", "/admin/users?$qs"))
+    }
+
+    suspend fun adminUpdateUser(
+        id: Long,
+        isAdmin: Boolean,
+        isModer: Boolean,
+        isBanned: Boolean,
+        bannedReason: String,
+        verifica: Boolean,
+        maxVerified: Boolean,
+        kitteeAccount: Boolean
+    ): JsonElement {
+        val body = buildJsonObject {
+            put("is_admin", isAdmin)
+            put("is_moder", isModer)
+            put("is_banned", isBanned)
+            put("banned_reason", bannedReason)
+            put("verifica", verifica)
+            put("maxed_verifica", maxVerified)
+            put("kittee_account", kitteeAccount)
+        }
+        return repo.request("PATCH", "/admin/users/$id", body)
+    }
+
+    suspend fun adminPosts(
+        q: String = "",
+        limit: Int = 30,
+        offset: Int = 0
+    ): AdminPostsPage {
+        val qs = queryString(
+            listOf(
+                "q" to q,
+                "limit" to limit.toString(),
+                "offset" to offset.toString()
+            )
+        )
+        return decode(repo.request("GET", "/admin/posts?$qs"))
+    }
+
+    suspend fun adminCreatePost(
+        body: String,
+        imageIds: List<Long>,
+        aiGenerated: Boolean = false
+    ): JsonElement {
+        val payload = buildJsonObject {
+            put("body", body)
+            putJsonArray("image_ids") { imageIds.forEach { add(JsonPrimitive(it)) } }
+            put("ai_generated", aiGenerated)
+        }
+        return repo.request("POST", "/admin/posts", payload)
+    }
+
+    suspend fun adminDeletePost(id: Long): JsonElement =
+        repo.request("DELETE", "/admin/posts/$id")
+
+    suspend fun adminDeleteComment(id: Long): JsonElement =
+        repo.request("DELETE", "/admin/comments/$id")
+
+    suspend fun adminReports(
+        status: String = "",
+        limit: Int = 30,
+        offset: Int = 0
+    ): AdminReportsPage {
+        val qs = queryString(
+            listOf(
+                "status" to status,
+                "limit" to limit.toString(),
+                "offset" to offset.toString()
+            )
+        )
+        return decode(repo.request("GET", "/admin/reports?$qs"))
+    }
+
+    suspend fun adminUpdateReport(id: Long, status: String): JsonElement =
+        repo.request("PATCH", "/admin/reports/$id", buildJsonObject { put("status", status) })
 }

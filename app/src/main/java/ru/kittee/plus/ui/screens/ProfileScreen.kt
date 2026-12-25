@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Key
@@ -49,10 +50,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -71,7 +70,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -99,6 +97,7 @@ fun ProfileScreen(
     onOpenInstances: () -> Unit,
     onOpenLegal: () -> Unit,
     onOpenLab: () -> Unit,
+    onOpenAdmin: () -> Unit,
     onLoggedOut: () -> Unit
 ) {
     val me = state.me
@@ -163,23 +162,25 @@ fun ProfileScreen(
     val name = me.displayName?.ifBlank { null } ?: me.login ?: "?"
     val badgeUrls = me.badgeUrls()
     val scrollState = rememberScrollState()
-    val topBarState = rememberTopAppBarState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topBarState)
-
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text("Профиль") },
-                subtitle = { Text("@${me.login ?: "unknown"}") },
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Профиль")
+                        Text(
+                            "@${me.login ?: "unknown"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 actions = {
                     IconButton(onClick = { app.refreshMe() }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Обновить профиль")
                     }
-                },
-                scrollBehavior = scrollBehavior
+                }
             )
         }
     ) { innerPadding ->
@@ -366,6 +367,15 @@ fun ProfileScreen(
                 .padding(horizontal = 12.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
+                if (me.isAdmin) {
+                    ProfileMenuItem(
+                        icon = Icons.Rounded.AdminPanelSettings,
+                        title = "Админ-панель",
+                        subtitle = "Обзор, пользователи, посты и жалобы",
+                        onClick = onOpenAdmin
+                    )
+                    ProfileMenuDivider()
+                }
                 ProfileMenuItem(
                     icon = Icons.Rounded.Lock,
                     title = "Конфиденциальность",

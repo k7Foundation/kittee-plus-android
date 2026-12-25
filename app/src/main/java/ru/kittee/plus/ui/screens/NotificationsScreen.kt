@@ -37,10 +37,8 @@ import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,19 +61,22 @@ import ru.kittee.plus.ui.components.KitteeLoading
 @Composable
 fun NotificationsScreen(viewModel: NotificationsViewModel) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     LaunchedEffect(Unit) { viewModel.ensureLoaded() }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text("Уведомления") },
-                subtitle = {
-                    Text(
-                        if (ui.connected) "На связи · непрочитано: ${ui.unread}" else "Подключение…"
-                    )
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Уведомления")
+                        Text(
+                            if (ui.connected) "На связи · непрочитано: ${ui.unread}" else "Подключение…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 },
                 actions = {
                     if (ui.unread > 0) {
@@ -86,8 +87,7 @@ fun NotificationsScreen(viewModel: NotificationsViewModel) {
                     IconButton(onClick = { viewModel.refresh() }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Обновить уведомления")
                     }
-                },
-                scrollBehavior = scrollBehavior
+                }
             )
         }
     ) { innerPadding ->

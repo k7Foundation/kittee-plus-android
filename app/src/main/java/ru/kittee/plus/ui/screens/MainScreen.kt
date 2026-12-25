@@ -7,6 +7,7 @@
 package ru.kittee.plus.ui.screens
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -119,7 +120,8 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
                 onOpenBots = { navController.navigate("bots") },
                 onOpenInstances = { navController.navigate("instances") },
                 onOpenLegal = { navController.navigate("legal") },
-                onOpenLab = { navController.navigate("lab") }
+                onOpenLab = { navController.navigate("lab") },
+                onOpenAdmin = { navController.navigate("admin") }
             )
         }
         composable(
@@ -191,6 +193,13 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
         composable("lab") {
             LabScreen(onBack = { navController.popBackStack() })
         }
+        composable("admin") {
+            AdminScreen(
+                api = container.api,
+                currentUserId = state.me?.id,
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable(
             route = "legal/{docId}",
             arguments = listOf(navArgument("docId") { type = NavType.StringType })
@@ -231,11 +240,18 @@ private fun MainTabs(
     onOpenBots: () -> Unit,
     onOpenInstances: () -> Unit,
     onOpenLegal: () -> Unit,
-    onOpenLab: () -> Unit
+    onOpenLab: () -> Unit,
+    onOpenAdmin: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showComposer by rememberSaveable { mutableStateOf(false) }
     val notifications by notificationsViewModel.state.collectAsStateWithLifecycle()
+
+    // Системный жест/кнопка «Назад»: с любой вкладки возвращаемся на «Ленту»,
+    // и только со стартовой вкладки выходим из приложения.
+    BackHandler(enabled = selectedTab != 0) {
+        selectedTab = 0
+    }
 
     val tabs = listOf(
         MainTab("Лента", Icons.Rounded.Home),
@@ -312,6 +328,7 @@ private fun MainTabs(
                     onOpenInstances = onOpenInstances,
                     onOpenLegal = onOpenLegal,
                     onOpenLab = onOpenLab,
+                    onOpenAdmin = onOpenAdmin,
                     onLoggedOut = {}
                 )
             }

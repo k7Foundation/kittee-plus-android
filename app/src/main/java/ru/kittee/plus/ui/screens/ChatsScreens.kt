@@ -88,22 +88,19 @@ fun ChatsScreen(
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showNewChat by remember { mutableStateOf(false) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     LaunchedEffect(Unit) { viewModel.ensureLoaded() }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
-            MediumFlexibleTopAppBar(
+            TopAppBar(
                 title = { Text("Чаты") },
-                subtitle = { Text("Личные и групповые диалоги") },
                 actions = {
                     IconButton(onClick = { viewModel.loadChats() }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Обновить чаты")
                     }
-                },
-                scrollBehavior = scrollBehavior
+                }
             )
         },
         floatingActionButton = {
@@ -124,7 +121,7 @@ fun ChatsScreen(
                 ui.chats.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KitteeEmpty(
                         title = "Чатов пока нет",
-                        subtitle = "Начните личный диалог по ID пользователя или заведите групповой чат",
+                        subtitle = "Начните личный диалог по ID или @username либо заведите групповой чат",
                         icon = Icons.Rounded.Chat
                     )
                 }

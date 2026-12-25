@@ -118,8 +118,6 @@ fun FeedScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var pendingDelete by remember { mutableStateOf<PostDto?>(null) }
-    val topBarState = rememberTopAppBarState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topBarState)
     val greetingName = state.me?.displayName?.ifBlank { state.me?.login } ?: "друг"
 
     LaunchedEffect(Unit) { feedViewModel.ensureLoaded() }
@@ -142,28 +140,43 @@ fun FeedScreen(
     }
 
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text("Привет, $greetingName!") },
-                subtitle = { Text("Смотри, что происходит в Kittee") },
+            TopAppBar(
+                title = { Text("Лента") },
                 actions = {
                     IconButton(onClick = { feedViewModel.refresh() }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Обновить ленту")
                     }
-                },
-                scrollBehavior = scrollBehavior
+                }
             )
         }
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 2.dp)
+            ) {
+                Text(
+                    "Привет, $greetingName!",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Смотри, что происходит в Kittee",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .padding(top = 4.dp, bottom = 6.dp)
+                    .padding(top = 10.dp, bottom = 6.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
