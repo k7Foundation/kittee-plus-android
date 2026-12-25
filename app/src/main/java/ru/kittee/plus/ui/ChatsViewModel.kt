@@ -1,0 +1,131 @@
+/*
+ * Kittee Plus Android client
+ * Copyright (C) 2026 Kittee Foundation
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+package ru.kittee.plus.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import ru.kittee.plus.data.ChatDto
+import ru.kittee.plus.data.KitteeApi
+import ru.kittee.plus.data.KitteeRepository
+import ru.kittee.plus.data.MessageDto
+import ru.kittee.plus.data.userMessage
+
+data class ChatsUiState(
+    val chats: List<ChatDto> = emptyList(),
+    val loading: Boolean = false,
+    val error: String? = null,
+    val loadedOnce: Boolean = false,
+    val activeChat: ChatDto? = null,
+    val messages: List<MessageDto> = emptyList(),
+    val messagesLoading: Boolean = false,
+    val messagesError: String? = null,
+    val sending: Boolean = false,
+    val actionError: String? = null
+)
+
+class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
+    private val api = KitteeApi(repo)
+    private val _state = MutableStateFlow(ChatsUiState())
+    val state: StateFlow<ChatsUiState> = _state.asStateFlow()
+
+    fun ensureLoaded() {
+        if (!_state.value.loadedOnce && !_state.value.loading) loadChats()
+    }
+
+    fun loadChats() {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            try {
+                val chats = api.chats()
+                _state.update { it.copy(chats = chats, loading = false, loadedOnce = true, error = null) }
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, loadedOnce = true, error = e.userMessage()) }
+            }
+        }
+    }
+
+    fun openChat(chat: ChatDto) {
+        _state.update { it.copy(activeChat = chat, messages = emptyList(), messagesError = null) }
+        loadMessages(chat.id)
+    }
+
+    fun refreshMessages() {
+        _state.value.activeChat?.let { loadMessages(it.id) }
+    }
+
+    private fun loadMessages(chatId: Long) {
+        viewModelScope.launch {
+            _state.update { it.copy(messagesLoading = true, messagesError = null) }
+            try {
+                val messages = api.messages(chatId)
+                if (_state.value.activeChat?.id == chatId) {
+                    _state.update { it.copy(messages = messages, messagesLoading = false, messagesError = null) }
+                }
+            } catch (e: Exception) {
+                if (_state.value.activeChat?.id == chatId) {
+                    _state.update { it.copy(messagesLoading = false, messagesError = e.userMessage()) }
+                }
+            }
+        }
+    }
+
+    fun sendMessage(body: String, onSent: () -> Unit = {}) {
+        val chat = _state.value.activeChat ?: return
+        if (body.isBlank() || _state.value.sending) return
+        viewModelScope.launch {
+            _state.update { it.copy(sending = true, actionError = null) }
+            try {
+                api.sendMessage(chat.id, body.trim())
+                val messages = api.messages(chat.id)
+                if (_state.value.activeChat?.id == chat.id) {
+                    _state.update { it.copy(messages = messages, sending = false) }
+                }
+                onSent()
+                refreshChatsQuietly()
+            } catch (e: Exception) {
+                _state.update { it.copy(sending = false, actionError = e.userMessage()) }
+            }
+        }
+    }
+
+    fun createChat(userId: Long, onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { api.createChat(userId) }
+            if (result.isSuccess) refreshChatsQuietly()
+            onResult(result.map { Unit })
+        }
+    }
+
+    private fun refreshChatsQuietly() {
+        viewModelScope.launch {
+            runCatching { api.chats() }.onSuccess { chats ->
+                _state.update { it.copy(chats = chats) }
+            }
+        }
+    }
+
+    fun clearActionError() {
+        _state.update { it.copy(actionError = null) }
+    }
+
+    fun closeChat() {
+        _state.update { it.copy(activeChat = null, messages = emptyList(), messagesError = null, actionError = null) }
+    }
+}
+
+class ChatsViewModelFactory(private val repo: KitteeRepository) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        return ChatsViewModel(repo) as T
+    }
+}

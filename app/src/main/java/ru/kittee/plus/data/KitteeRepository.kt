@@ -1,0 +1,487 @@
+/*
+ * Kittee Plus Android client
+ * Copyright (C) 2026 Kittee Foundation
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+package ru.kittee.plus.data
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+class ApiException(
+    val status: Int,
+    val serverMessage: String,
+    val code: String? = null
+) : Exception(serverMessage)
+
+fun Throwable.userMessage(): String = when (this) {
+    is ApiException -> when (code) {
+        "email_not_verified" -> "Подтвердите почту, чтобы войти"
+        "invalid_session" -> "Сессия истекла — войдите снова"
+        "account_banned" -> "Аккаунт заблокирован"
+        "invalid_credentials" -> "Неверный логин или пароль"
+        "email_taken" -> "Эта почта уже занята"
+        "login_taken" -> "Этот логин уже занят"
+        "username_taken" -> "Этот username уже занят"
+        "posts_mobile_only" -> "Публикация доступна только из мобильного клиента"
+        "posts_private" -> "Публикации пользователя скрыты"
+        "profile_private" -> "Профиль пользователя закрыт"
+        "chat_request_required" -> "Пользователь принимает сообщения только по запросу — запрос на чат отправлен"
+        "messages_disabled" -> "Пользователь отключил личные сообщения"
+        "forbidden_admin" -> "Требуются права администратора"
+        "invalid_instance" -> serverMessage
+        else -> serverMessage.ifBlank { "Ошибка сервера ($status)" }
+    }
+    is SerializationException -> "Неожиданный формат ответа сервера"
+    else -> message?.takeIf { it.isNotBlank() } ?: "Неизвестная ошибка"
+}
+
+enum class FeedMode(val label: String) {
+    FOR_YOU("Лента"),
+    PUBLIC("Публичная"),
+    RECOMMENDATIONS("Рекомендации")
+}
+
+data class NotificationsPage(
+    val notifications: List<NotificationDto>,
+    val unread: Int
+)
+
+class KitteeRepository(private val context: Context) {
+    val instanceStore = InstanceStore(context)
+    val tokenStore = SecureTokenStore(context)
+    val json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+        isLenient = true
+    }
+    val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    @Volatile
+    var onUnauthorized: (() -> Unit)? = null
+
+    @Volatile
+    private var instances: List<AppInstance> = instanceStore.load()
+
+    @Volatile
+    private var activeId: String = instanceStore.activeId().let { id ->
+        if (instances.any { it.id == id }) id else OFFICIAL_INSTANCE_ID
+    }
+
+    init {
+        instanceStore.save(instances, activeId)
+    }
+
+    fun instances(): List<AppInstance> = instances
+    fun activeId(): String = activeId
+    fun activeInstance(): AppInstance = instances.firstOrNull { it.id == activeId } ?: instances.first()
+    fun token(): String? = tokenStore.get(activeId)
+    fun tokenFor(instanceId: String): String? = tokenStore.get(instanceId)
+
+    fun saveToken(token: String) = tokenStore.save(activeId, token)
+    fun clearToken() = tokenStore.remove(activeId)
+
+    fun setActive(id: String) {
+        if (instances.any { it.id == id }) {
+            activeId = id
+            instanceStore.saveActive(id)
+        }
+    }
+
+    fun addInstance(instance: AppInstance) {
+        instances = instances.filterNot { it.id == instance.id } + instance
+        instanceStore.save(instances, activeId)
+    }
+
+    fun updateInstance(instance: AppInstance) {
+        instances = instances.map { if (it.id == instance.id) instance else it }
+        instanceStore.save(instances, activeId)
+    }
+
+    fun removeInstance(id: String) {
+        if (id == OFFICIAL_INSTANCE_ID) return
+        instances = instances.filterNot { it.id == id }
+        tokenStore.remove(id)
+        if (activeId == id) {
+            activeId = OFFICIAL_INSTANCE_ID
+            instanceStore.saveActive(activeId)
+        }
+        instanceStore.save(instances, activeId)
+    }
+
+    fun newCustomInstanceId(): String = "custom-" + UUID.randomUUID().toString().take(8)
+
+    suspend fun fetchConfig(url: String): InstanceConfig {
+        val clean = url.trim().trimEnd('/')
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+            throw ApiException(0, "Адрес должен начинаться с https:// или http://", "invalid_instance")
+        }
+        val request = Request.Builder()
+            .url("$clean/config")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        val element = execute(request, auth = false)
+        val config = try {
+            json.decodeFromJsonElement(InstanceConfig.serializer(), element)
+        } catch (e: Exception) {
+            throw ApiException(0, "Сервер не вернул конфигурацию Kittee Plus", "invalid_instance")
+        }
+        if (config.service != "kitteeplus" || config.apiVersion != "v1") {
+            throw ApiException(
+                0,
+                "Это не инстанс Kittee Plus (service=\"${config.service}\", api_version=\"${config.apiVersion}\")",
+                "invalid_instance"
+            )
+        }
+        return config
+    }
+
+    private fun apiUrl(path: String): String {
+        return if (path.startsWith("http://") || path.startsWith("https://")) {
+            path
+        } else {
+            activeInstance().apiBaseUrl().trimEnd('/') + "/" + path.trimStart('/')
+        }
+    }
+
+    private fun builderFor(path: String, auth: Boolean): Request.Builder {
+        val builder = Request.Builder()
+            .url(apiUrl(path))
+            .header("Accept", "application/json")
+        if (auth) {
+            token()?.let { builder.header("Authorization", "Bearer $it") }
+        }
+        return builder
+    }
+
+    private suspend fun execute(request: Request, auth: Boolean): JsonElement = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body.string()
+                if (response.isSuccessful) {
+                    if (text.isBlank()) JsonObject(emptyMap())
+                    else runCatching { json.parseToJsonElement(text) }.getOrElse { JsonPrimitive(text) }
+                } else {
+                    val obj = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+                    val message = obj?.get("error")?.let { (it as? JsonPrimitive)?.contentOrNull }
+                        ?: text.take(300).ifBlank { "HTTP ${response.code}" }
+                    val code = obj?.get("code")?.let { (it as? JsonPrimitive)?.contentOrNull }
+                    if (response.code == 401 && auth) onUnauthorized?.invoke()
+                    throw ApiException(response.code, message, code)
+                }
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw ApiException(0, "Нет соединения с сервером. Проверьте интернет и адрес инстанса.", null)
+        }
+    }
+
+    suspend fun request(
+        method: String,
+        path: String,
+        body: JsonElement? = null,
+        auth: Boolean = true
+    ): JsonElement {
+        val builder = builderFor(path, auth)
+        val media = "application/json; charset=utf-8".toMediaType()
+        val bodyText = body?.let { json.encodeToString(JsonElement.serializer(), it) }
+        when (method.uppercase()) {
+            "GET" -> builder.get()
+            "DELETE" -> if (bodyText != null) builder.delete(bodyText.toRequestBody(media)) else builder.delete()
+            else -> builder.method(method.uppercase(), (bodyText ?: "{}").toRequestBody(media))
+        }
+        return execute(builder.build(), auth)
+    }
+
+    internal fun parseList(element: JsonElement, vararg keys: String): List<JsonElement> {
+        return when (element) {
+            is JsonArray -> element
+            is JsonObject -> {
+                for (key in keys) {
+                    (element[key] as? JsonArray)?.let { return it }
+                }
+                element.values.firstOrNull { it is JsonArray } as? JsonArray ?: emptyList()
+            }
+            else -> emptyList()
+        }
+    }
+
+    suspend fun uploadImage(uri: Uri): Long = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri) ?: "image/jpeg"
+        val bytes = try {
+            resolver.openInputStream(uri)?.use { it.readBytes() }
+        } catch (e: Exception) {
+            null
+        } ?: throw ApiException(0, "Не удалось прочитать изображение", null)
+        if (bytes.size > 15 * 1024 * 1024) {
+            throw ApiException(0, "Изображение слишком большое (максимум 15 МБ)", null)
+        }
+        val extension = when (mime) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/gif" -> "gif"
+            else -> "jpg"
+        }
+        val multipart = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("file", "upload_${System.currentTimeMillis()}.$extension", bytes.toRequestBody(mime.toMediaTypeOrNull()))
+            .build()
+        val builder = builderFor("/upload", auth = true).post(multipart)
+        val result = execute(builder.build(), auth = true)
+        findId(result) ?: throw ApiException(0, "Сервер не вернул id загруженного изображения", null)
+    }
+
+    private fun findId(element: JsonElement?): Long? = when (element) {
+        is JsonObject -> {
+            val direct = (element["id"] as? JsonPrimitive)?.longOrNull
+                ?: (element["image_id"] as? JsonPrimitive)?.longOrNull
+                ?: (element["imageId"] as? JsonPrimitive)?.longOrNull
+            direct ?: findId(element["image"]) ?: findId(element["data"]) ?: findId(element["file"])
+        }
+        is JsonArray -> element.firstNotNullOfOrNull { findId(it) }
+        else -> null
+    }
+
+    fun openNotificationSocket(
+        listener: WebSocketListener
+    ): WebSocket? {
+        val token = token() ?: return null
+        val wsBase = activeInstance().apiBaseUrl().replaceFirst("http://", "ws://").replaceFirst("https://", "wss://")
+        val encoded = URLEncoder.encode(token, "UTF-8")
+        val request = Request.Builder()
+            .url("$wsBase/ws?token=$encoded")
+            .header("Authorization", "Bearer $token")
+            .build()
+        return client.newWebSocket(request, listener)
+    }
+}
+
+class KitteeApi(private val repo: KitteeRepository) {
+    private val json get() = repo.json
+
+    private inline fun <reified T> decode(element: JsonElement): T =
+        json.decodeFromJsonElement(kotlinx.serialization.serializer<T>(), element)
+
+    suspend fun fetchConfig(url: String): InstanceConfig = repo.fetchConfig(url)
+
+    suspend fun login(identifier: String, password: String): LoginResponse {
+        val body = buildJsonObject {
+            put("identifier", identifier)
+            put("password", password)
+        }
+        return decode(repo.request("POST", "/login", body, auth = false))
+    }
+
+    suspend fun register(email: String, login: String, password: String): RegisterResponse {
+        val body = buildJsonObject {
+            put("email", email)
+            put("login", login)
+            put("password", password)
+        }
+        return decode(repo.request("POST", "/register", body, auth = false))
+    }
+
+    suspend fun me(): UserDto = decode(repo.request("GET", "/me"))
+
+    suspend fun updateMe(displayName: String): JsonElement =
+        repo.request("PATCH", "/me", buildJsonObject { put("display_name", displayName) })
+
+    suspend fun submitEmail(email: String): JsonElement =
+        repo.request("POST", "/me/email", buildJsonObject { put("email", email) })
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): JsonElement =
+        repo.request(
+            "POST", "/me/password",
+            buildJsonObject {
+                put("current_password", currentPassword)
+                put("new_password", newPassword)
+            }
+        )
+
+    suspend fun resendVerification(email: String): JsonElement =
+        repo.request("POST", "/resend-verification", buildJsonObject { put("email", email) }, auth = false)
+
+    suspend fun verifyEmail(token: String): StatusResponse =
+        decode(repo.request("GET", "/verify?token=${URLEncoder.encode(token, "UTF-8")}", auth = false))
+
+    suspend fun checkVerifyNeed(email: String?): VerifyStatusResponse {
+        val body = if (!email.isNullOrBlank()) {
+            buildJsonObject { put("email", email) }
+        } else {
+            JsonObject(emptyMap())
+        }
+        return decode(repo.request("POST", "/doineedtoreverifyemail", body, auth = email.isNullOrBlank()))
+    }
+
+    suspend fun privacy(): PrivacySettings = decode(repo.request("GET", "/privacy"))
+
+    suspend fun updatePrivacy(patch: JsonObject): JsonElement =
+        repo.request("PATCH", "/privacy", patch)
+
+    suspend fun legalList(): List<LegalMeta> {
+        val root = repo.request("GET", "/legal", auth = false)
+        return repo.parseList(root, "documents", "items", "legal", "docs").mapNotNull { el ->
+            runCatching { decode<LegalMeta>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun legalDocument(id: String): LegalDocument =
+        decode(repo.request("GET", "/legal/${id.trim('/')}", auth = false))
+
+    suspend fun feed(mode: FeedMode, limit: Int = 20, offset: Int = 0): List<PostDto> {
+        val path = when (mode) {
+            FeedMode.FOR_YOU -> "/feed?limit=$limit&offset=$offset"
+            FeedMode.PUBLIC -> "/feed/public?limit=$limit&offset=$offset"
+            FeedMode.RECOMMENDATIONS -> "/recommendations?limit=$limit&offset=$offset"
+        }
+        val auth = mode != FeedMode.PUBLIC
+        val root = repo.request("GET", path, auth = auth)
+        return repo.parseList(root, "posts", "items", "feed", "recommendations").mapNotNull { el ->
+            runCatching { decode<PostDto>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun createPost(body: String, imageIds: List<Long>): JsonElement {
+        val payload = buildJsonObject {
+            put("body", body)
+            putJsonArray("image_ids") { imageIds.forEach { add(JsonPrimitive(it)) } }
+            put("group_id", JsonNull)
+            put("ai_generated", false)
+        }
+        return repo.request("POST", "/posts", payload)
+    }
+
+    suspend fun deletePost(postId: Long): JsonElement = repo.request("DELETE", "/posts/$postId")
+
+    suspend fun likePost(postId: Long): JsonElement = repo.request("POST", "/posts/$postId/like")
+
+    suspend fun unlikePost(postId: Long): JsonElement = repo.request("DELETE", "/posts/$postId/like")
+
+    suspend fun comments(postId: Long): List<CommentDto> {
+        val root = repo.request("GET", "/posts/$postId/comments")
+        return repo.parseList(root, "comments", "items").mapNotNull { el ->
+            runCatching { decode<CommentDto>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun addComment(postId: Long, body: String): JsonElement =
+        repo.request("POST", "/posts/$postId/comments", buildJsonObject { put("body", body) })
+
+    suspend fun deleteComment(commentId: Long): JsonElement =
+        repo.request("DELETE", "/comments/$commentId")
+
+    suspend fun follow(userId: Long): JsonElement = repo.request("POST", "/users/$userId/follow")
+
+    suspend fun unfollow(userId: Long): JsonElement = repo.request("DELETE", "/users/$userId/follow")
+
+    suspend fun publicProfile(username: String): UserDto {
+        val root = repo.request("GET", "/public/users/${URLEncoder.encode(username, "UTF-8")}", auth = false)
+        val obj = root as? JsonObject
+        val inner = (obj?.get("user") ?: obj?.get("profile") ?: obj?.get("data")) as? JsonObject
+        return decode(inner ?: root)
+    }
+
+    suspend fun chats(): List<ChatDto> {
+        val root = repo.request("GET", "/chats")
+        return repo.parseList(root, "chats", "items").mapNotNull { el ->
+            runCatching { decode<ChatDto>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun messages(chatId: Long): List<MessageDto> {
+        val root = repo.request("GET", "/chats/$chatId/messages")
+        return repo.parseList(root, "messages", "items").mapNotNull { el ->
+            runCatching { decode<MessageDto>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun sendMessage(chatId: Long, body: String): JsonElement =
+        repo.request("POST", "/chats/$chatId/messages", buildJsonObject { put("body", body) })
+
+    suspend fun createChat(userId: Long): JsonElement =
+        repo.request("POST", "/chats", buildJsonObject { put("user_id", userId) })
+
+    suspend fun notifications(): NotificationsPage {
+        val root = repo.request("GET", "/notifications?limit=30&offset=0")
+        val list = repo.parseList(root, "notifications", "items").mapNotNull { el ->
+            runCatching { decode<NotificationDto>(el) }.getOrNull()
+        }
+        val unread = ((root as? JsonObject)?.get("unread"))?.asIntOrNull()
+            ?: list.count { !it.isRead }
+        return NotificationsPage(list, unread)
+    }
+
+    suspend fun markNotificationRead(id: Long): JsonElement =
+        repo.request("POST", "/notifications/$id/read")
+
+    suspend fun markAllNotificationsRead(): JsonElement =
+        repo.request("POST", "/notifications/read-all")
+
+    suspend fun mcpTokens(): List<McpTokenDto> {
+        val root = repo.request("GET", "/mcp/tokens")
+        return repo.parseList(root, "tokens", "items").mapNotNull { el ->
+            runCatching { decode<McpTokenDto>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun createMcpToken(name: String): McpTokenDto =
+        decode(repo.request("POST", "/mcp/tokens", buildJsonObject { put("name", name) }))
+
+    suspend fun revokeMcpToken(id: Long): JsonElement =
+        repo.request("DELETE", "/mcp/tokens/$id")
+
+    suspend fun bots(): List<BotDto> {
+        val root = repo.request("GET", "/mcp/bots")
+        return repo.parseList(root, "bots", "items").mapNotNull { el ->
+            runCatching { decode<BotDto>(el) }.getOrNull()
+        }
+    }
+
+    suspend fun createBot(username: String, kind: String, name: String): BotCreateResponse {
+        val payload = buildJsonObject {
+            put("username", username)
+            put("kind", kind)
+            if (name.isNotBlank()) put("name", name)
+        }
+        return decode(repo.request("POST", "/mcp/bots", payload))
+    }
+
+    suspend fun revokeBotToken(tokenId: Long): JsonElement =
+        repo.request("DELETE", "/mcp/tokens/$tokenId")
+}

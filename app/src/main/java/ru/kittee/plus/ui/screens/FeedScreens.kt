@@ -1,0 +1,772 @@
+/*
+ * Kittee Plus Android client
+ * Copyright (C) 2026 Kittee Foundation
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+package ru.kittee.plus.ui.screens
+
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import ru.kittee.plus.data.AppInstance
+import ru.kittee.plus.data.CommentDto
+import ru.kittee.plus.data.FeedMode
+import ru.kittee.plus.data.KitteeApi
+import ru.kittee.plus.data.KitteeRepository
+import ru.kittee.plus.data.PostDto
+import ru.kittee.plus.data.UserDto
+import ru.kittee.plus.data.asIntOrNull
+import ru.kittee.plus.data.formatUtc
+import ru.kittee.plus.data.userMessage
+import ru.kittee.plus.ui.AppUiState
+import ru.kittee.plus.ui.FeedViewModel
+import ru.kittee.plus.ui.components.InitialAvatar
+import ru.kittee.plus.ui.components.InfoBanner
+import ru.kittee.plus.ui.components.KitteeEmpty
+import ru.kittee.plus.ui.components.KitteeError
+import ru.kittee.plus.ui.components.KitteeLoading
+import ru.kittee.plus.ui.components.PostCard
+
+@Composable
+fun FeedScreen(
+    state: AppUiState,
+    feedViewModel: FeedViewModel,
+    onOpenPost: (PostDto) -> Unit,
+    onOpenProfile: (String) -> Unit
+) {
+    val ui by feedViewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val listState = rememberLazyListState()
+    var pendingDelete by remember { mutableStateOf<PostDto?>(null) }
+
+    LaunchedEffect(Unit) { feedViewModel.ensureLoaded() }
+    LaunchedEffect(ui.actionError) {
+        ui.actionError?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            feedViewModel.clearActionError()
+        }
+    }
+    LaunchedEffect(listState, ui.posts.size) {
+        androidx.compose.runtime.snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+        }
+            .distinctUntilChanged()
+            .collect { last ->
+                if (ui.posts.isNotEmpty() && last >= ui.posts.size - 3) {
+                    feedViewModel.loadMore()
+                }
+            }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    val name = state.me?.displayName?.ifBlank { state.me?.login } ?: "друг"
+                    Text(
+                        text = "Привет, $name!",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Смотри, что происходит в Kittee",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { feedViewModel.refresh() }) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Обновить ленту")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FeedMode.values().forEach { mode ->
+                    FilterChip(
+                        selected = ui.mode == mode,
+                        onClick = { feedViewModel.setMode(mode) },
+                        label = { Text(mode.label) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
+        when {
+            ui.loading && ui.posts.isEmpty() -> KitteeLoading("Загружаем ленту…")
+            ui.error != null && ui.posts.isEmpty() -> KitteeError(
+                message = ui.error ?: "Ошибка загрузки",
+                onRetry = { feedViewModel.refresh() }
+            )
+            ui.posts.isEmpty() && ui.loadedOnce -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    KitteeEmpty(
+                        title = "Здесь пока тихо",
+                        subtitle = when (ui.mode) {
+                            FeedMode.RECOMMENDATIONS -> "Рекомендации появятся, когда будет больше публикаций"
+                            FeedMode.PUBLIC -> "Публичных публикаций пока нет — будьте первым!"
+                            else -> "Подпишитесь на других или напишите первый пост"
+                        }
+                    )
+                }
+            }
+            else -> LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                items(ui.posts, key = { it.id }) { post ->
+                    PostCard(
+                        post = post,
+                        currentUserId = state.me?.id,
+                        onLike = { feedViewModel.toggleLike(post) },
+                        onComments = { onOpenPost(post) },
+                        onDelete = if (state.me?.id != null && post.authorIdValue() == state.me?.id) {
+                            { pendingDelete = post }
+                        } else null,
+                        onAuthorClick = { onOpenProfile(post.authorLoginValue()) }
+                    )
+                }
+                item {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when {
+                            ui.loadingMore -> CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            !ui.endReached -> OutlinedButton(
+                                onClick = { feedViewModel.loadMore() },
+                                shape = CircleShape
+                            ) { Text("Загрузить ещё") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDelete?.let { post ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Удалить публикацию?") },
+            text = { Text("Публикация, комментарии, лайки и изображения будут удалены безвозвратно.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    feedViewModel.deletePost(post)
+                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Отмена") }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ComposePostSheet(
+    api: KitteeApi,
+    repo: KitteeRepository,
+    onDismiss: () -> Unit,
+    onPosted: () -> Unit
+) {
+    var body by remember { mutableStateOf("") }
+    var uris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var posting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 4)
+    ) { picked ->
+        uris = (uris + picked).distinct().take(4)
+    }
+
+    ModalBottomSheet(onDismissRequest = { if (!posting) onDismiss() }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Text("Новая публикация", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Публикация создаётся из мобильного клиента Kittee Plus",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = body,
+                onValueChange = { body = it; error = null },
+                placeholder = { Text("Что нового?") },
+                minLines = 4,
+                maxLines = 8,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            if (uris.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(uris.size) { index ->
+                        val uri = uris[index]
+                        Box(modifier = Modifier.size(96.dp)) {
+                            AsyncImage(
+                                model = uri,
+                                contentDescription = "Выбранное изображение",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium)
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
+                                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(26.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { uris = uris.filterIndexed { i, _ -> i != index } },
+                                    modifier = Modifier.size(26.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Убрать изображение", modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            OutlinedButton(
+                onClick = {
+                    if (uris.size >= 4) {
+                        error = "Можно прикрепить не более 4 изображений"
+                    } else {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                },
+                enabled = !posting && uris.size < 4,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Прикрепить изображения (${uris.size}/4)")
+            }
+            val err = error
+            if (!err.isNullOrBlank()) {
+                Spacer(Modifier.height(10.dp))
+                InfoBanner(err, isError = true)
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    scope.launch {
+                        posting = true
+                        error = null
+                        try {
+                            val imageIds = uris.map { repo.uploadImage(it) }
+                            api.createPost(body.trim(), imageIds)
+                            posting = false
+                            onPosted()
+                            onDismiss()
+                        } catch (e: Exception) {
+                            posting = false
+                            error = e.userMessage()
+                        }
+                    }
+                },
+                enabled = !posting && (body.isNotBlank() || uris.isNotEmpty()),
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth().height(54.dp)
+            ) {
+                if (posting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(if (uris.isNotEmpty()) "Загружаем и публикуем…" else "Публикуем…")
+                } else {
+                    Text("Опубликовать")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CommentsScreen(
+    api: KitteeApi,
+    post: PostDto?,
+    postId: Long,
+    currentUserId: Long?,
+    onBack: () -> Unit
+) {
+    var comments by remember { mutableStateOf<List<CommentDto>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var text by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    suspend fun reload() {
+        loading = comments.isEmpty()
+        error = null
+        try {
+            comments = api.comments(postId)
+        } catch (e: Exception) {
+            error = e.userMessage()
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(postId) { reload() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Комментарии") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            Surface(tonalElevation = 3.dp) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    val err = actionError
+                    if (!err.isNullOrBlank()) {
+                        InfoBanner(err, isError = true, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it; actionError = null },
+                            placeholder = { Text("Ваш комментарий…") },
+                            shape = MaterialTheme.shapes.large,
+                            maxLines = 4,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = {
+                                val payload = text.trim()
+                                if (payload.isEmpty() || sending) return@IconButton
+                                scope.launch {
+                                    sending = true
+                                    actionError = null
+                                    try {
+                                        api.addComment(postId, payload)
+                                        text = ""
+                                        reload()
+                                    } catch (e: Exception) {
+                                        actionError = e.userMessage()
+                                    } finally {
+                                        sending = false
+                                    }
+                                }
+                            },
+                            enabled = text.isNotBlank() && !sending,
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .let { it }
+                        ) {
+                            if (sending) {
+                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = "Отправить комментарий",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            if (post != null) {
+                Card(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            "${post.authorNameValue()} · @${post.authorLoginValue()}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        if (post.body.isNotBlank()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(post.body, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            when {
+                loading -> KitteeLoading("Загружаем комментарии…")
+                error != null -> KitteeError(error ?: "Ошибка", onRetry = { scope.launch { reload() } })
+                comments.isEmpty() -> KitteeEmpty(
+                    title = "Комментариев пока нет",
+                    subtitle = "Будьте первым, кто ответит на публикацию"
+                )
+                else -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(comments, key = { it.id }) { comment ->
+                        CommentRow(
+                            comment = comment,
+                            canDelete = currentUserId != null && comment.authorIdValue() == currentUserId,
+                            onDelete = {
+                                scope.launch {
+                                    try {
+                                        api.deleteComment(comment.id)
+                                        reload()
+                                    } catch (e: Exception) {
+                                        actionError = e.userMessage()
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommentRow(
+    comment: CommentDto,
+    canDelete: Boolean,
+    onDelete: () -> Unit
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        InitialAvatar(
+            name = comment.authorNameValue(),
+            avatarUrl = comment.authorAvatarValue(),
+            size = 38.dp
+        )
+        Spacer(Modifier.width(10.dp))
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.weight(1f)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        comment.authorNameValue(),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        formatUtc(comment.createdAt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (canDelete) {
+                        IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                Icons.Rounded.Delete,
+                                contentDescription = "Удалить комментарий",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(comment.body, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PublicProfileScreen(
+    api: KitteeApi,
+    username: String,
+    currentUserId: Long?,
+    onBack: () -> Unit,
+    onOpenPost: (PostDto) -> Unit
+) {
+    var user by remember { mutableStateOf<UserDto?>(null) }
+    var posts by remember { mutableStateOf<List<PostDto>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    var reloadKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(username, reloadKey) {
+        loading = true
+        error = null
+        try {
+            val profile = api.publicProfile(username)
+            user = profile
+            posts = profile.postsList.orEmpty()
+        } catch (e: Exception) {
+            error = e.userMessage()
+        } finally {
+            loading = false
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(user?.displayName?.ifBlank { null } ?: "@$username", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { reloadKey++ }) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить профиль")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        when {
+            loading -> KitteeLoading("Загружаем профиль…", Modifier.padding(padding))
+            error != null -> KitteeError(error ?: "Ошибка", modifier = Modifier.padding(padding), onRetry = { reloadKey++ })
+            user != null -> {
+                val u = user!!
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            InitialAvatar(
+                                name = u.displayName ?: u.login ?: username,
+                                avatarUrl = u.avatarUrl,
+                                size = 96.dp
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                u.displayName?.ifBlank { null } ?: "@${u.login ?: username}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                "@${u.login ?: username}",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (u.migratedFromKv) {
+                                Spacer(Modifier.height(8.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                ) {
+                                    Text(
+                                        "Оригинальный пользователь Kittee Videos · аккаунт перенесён",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                ProfileStat("Публикации", u.posts.asIntOrNull() ?: posts.size)
+                                ProfileStat("Подписчики", u.followers.asIntOrNull() ?: 0)
+                                ProfileStat("Подписки", u.following.asIntOrNull() ?: 0)
+                            }
+                        }
+                    }
+                    if (posts.isEmpty()) {
+                        item {
+                            KitteeEmpty(
+                                title = "Публикаций пока нет",
+                                subtitle = "Здесь появятся посты @${u.login ?: username}"
+                            )
+                        }
+                    } else {
+                        itemsIndexedKeyed(posts) { post ->
+                            PostCardWithLocalLike(
+                                api = api,
+                                post = post,
+                                currentUserId = currentUserId,
+                                onOpenPost = onOpenPost
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileStat(label: String, value: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value.toString(),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Black
+        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun PostCardWithLocalLike(
+    api: KitteeApi,
+    post: PostDto,
+    currentUserId: Long?,
+    onOpenPost: (PostDto) -> Unit
+) {
+    var current by remember(post.id) { mutableStateOf(post) }
+    val scope = rememberCoroutineScope()
+    PostCard(
+        post = current,
+        currentUserId = currentUserId,
+        onLike = {
+            val wasLiked = current.likedValue()
+            val previous = current
+            current = current.copy(
+                likedByMe = !wasLiked,
+                isLiked = null,
+                liked = null,
+                likesCount = (current.likeCountValue() + if (wasLiked) -1 else 1).coerceAtLeast(0)
+            )
+            scope.launch {
+                runCatching {
+                    if (wasLiked) api.unlikePost(current.id) else api.likePost(current.id)
+                }.onFailure { current = previous }
+            }
+        },
+        onComments = { onOpenPost(current) }
+    )
+}
+
+/** Вспомогательная обёртка для LazyColumn: элементы с ключом id. */
+private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedKeyed(
+    posts: List<PostDto>,
+    content: @Composable (PostDto) -> Unit
+) {
+    items(posts, key = { it.id }) { post -> content(post) }
+}

@@ -2,65 +2,167 @@
  * Kittee Plus Android client
  * Copyright (C) 2026 Kittee Foundation
  * SPDX-License-Identifier: AGPL-3.0-or-later
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
- *
- * You should have received a copy of the GNU Affero General Public License
- * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
 package ru.kittee.plus
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.kittee.plus.ui.AppViewModel
+import ru.kittee.plus.ui.AppViewModelFactory
+import ru.kittee.plus.ui.screens.AuthScreen
+import ru.kittee.plus.ui.screens.EmailPromptScreen
+import ru.kittee.plus.ui.screens.LegalDocumentScreen
+import ru.kittee.plus.ui.screens.MainScreen
+import ru.kittee.plus.ui.screens.ScopedViewModelStore
+import ru.kittee.plus.ui.screens.VerifyScreen
 import ru.kittee.plus.ui.theme.KitteePlusTheme
 
 class MainActivity : ComponentActivity() {
+    private val appViewModel: AppViewModel by viewModels {
+        AppViewModelFactory((application as KitteeApp).container)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleDeepLink(intent)
+        val container = (application as KitteeApp).container
         setContent {
             KitteePlusTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                AppRoot(container = container, app = appViewModel)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    private fun handleDeepLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        val isCustom = uri.scheme == "kitteeplus" && uri.host == "verify"
+        val isWeb = (uri.scheme == "https" || uri.scheme == "http") && uri.path?.startsWith("/verify") == true
+        if (!isCustom && !isWeb) return
+        val token = uri.getQueryParameter("token") ?: return
+        appViewModel.handleVerifyToken(token)
     }
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
+private fun AppRoot(container: AppContainer, app: AppViewModel) {
+    val state by app.state.collectAsStateWithLifecycle()
+    var authLegalDoc by rememberSaveable { mutableStateOf<String?>(null) }
+
+    when {
+        state.initializing -> SplashScreen()
+        authLegalDoc != null -> {
+            LegalDocumentScreen(
+                api = container.api,
+                documentId = authLegalDoc ?: "privacy",
+                onBack = { authLegalDoc = null }
+            )
+        }
+        state.token == null -> {
+            val verifyEmail = state.verifyEmail
+            if (verifyEmail != null) {
+                VerifyScreen(app = app, state = state)
+            } else {
+                AuthScreen(
+                    app = app,
+                    state = state,
+                    onOpenLegal = { authLegalDoc = it }
+                )
+            }
+        }
+        state.me == null -> SplashScreen("Проверяем сессию…")
+        state.me?.emailMissing == true -> EmailPromptScreen(app = app, state = state)
+        else -> ScopedViewModelStore {
+            MainScreen(container = container, app = app, state = state)
+        }
+    }
 }
 
-@Preview(showBackground = true)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GreetingPreview() {
-    KitteePlusTheme {
-        Greeting("Android")
+private fun SplashScreen(message: String = "Загружаем Kittee Plus…") {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.surface
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(96.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Pets, contentDescription = null, modifier = Modifier.size(52.dp))
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Kittee Plus",
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Black
+            )
+            Spacer(Modifier.height(24.dp))
+            LoadingIndicator(modifier = Modifier.size(44.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp)
+            )
+        }
     }
 }

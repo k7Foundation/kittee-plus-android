@@ -1,0 +1,501 @@
+/*
+ * Kittee Plus Android client
+ * Copyright (C) 2026 Kittee Foundation
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+package ru.kittee.plus.ui.screens
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import ru.kittee.plus.data.formatUtc
+import ru.kittee.plus.data.userMessage
+import ru.kittee.plus.ui.AppUiState
+import ru.kittee.plus.ui.AppViewModel
+import ru.kittee.plus.ui.components.InitialAvatar
+import ru.kittee.plus.ui.components.InfoBanner
+
+@Composable
+fun ProfileScreen(
+    app: AppViewModel,
+    state: AppUiState,
+    onOpenPrivacy: () -> Unit,
+    onOpenMcp: () -> Unit,
+    onOpenBots: () -> Unit,
+    onOpenInstances: () -> Unit,
+    onOpenLegal: () -> Unit,
+    onLoggedOut: () -> Unit
+) {
+    val me = state.me
+    val context = LocalContext.current
+    var showEditName by remember { mutableStateOf(false) }
+    var showEditEmail by remember { mutableStateOf(false) }
+    var showChangePassword by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { app.refreshMe() }
+
+    if (me == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 32.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Профиль",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { app.refreshMe() }) {
+                Icon(Icons.Rounded.Refresh, contentDescription = "Обновить профиль")
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+
+        Card(
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(104.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.secondary,
+                                    MaterialTheme.colorScheme.tertiary
+                                )
+                            )
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    InitialAvatar(
+                        name = me.displayName?.ifBlank { null } ?: me.login ?: "?",
+                        avatarUrl = me.avatarUrl,
+                        size = 88.dp,
+                        modifier = Modifier.padding(top = 0.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        me.displayName?.ifBlank { null } ?: "@${me.login}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        "@${me.login ?: "unknown"}" + (me.id?.let { " · ID $it" }.orEmpty()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!me.email.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            me.email,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!me.emailVerified) {
+                            Spacer(Modifier.height(4.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            ) {
+                                Text(
+                                    "Почта не подтверждена",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    val chips = buildList {
+                        if (me.isAdmin) add("Администратор")
+                        if (me.isBot) add("Бот" + (me.botKind?.let { " · $it" } ?: ""))
+                        if (me.kv) add("KV")
+                        if (me.originalKvUser) add("Оригинальный пользователь Kittee Videos")
+                        if (me.accountMigrated) add("Аккаунт перенесён")
+                    }
+                    if (chips.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                        ) {
+                            chips.take(2).forEach { chip ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                ) {
+                                    Text(
+                                        chip,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { showEditName = true },
+                shape = CircleShape,
+                modifier = Modifier.weight(1f)
+            ) { Text("Имя") }
+            OutlinedButton(
+                onClick = { showEditEmail = true },
+                shape = CircleShape,
+                modifier = Modifier.weight(1f)
+            ) { Text("Почта") }
+            OutlinedButton(
+                onClick = { showChangePassword = true },
+                shape = CircleShape,
+                modifier = Modifier.weight(1f)
+            ) { Text("Пароль") }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileMenuItem(
+                icon = Icons.Rounded.Lock,
+                title = "Конфиденциальность",
+                subtitle = "Кто может писать, комментировать и видеть посты",
+                onClick = onOpenPrivacy
+            )
+            ProfileMenuItem(
+                icon = Icons.Rounded.Key,
+                title = "MCP-токены",
+                subtitle = "Доступ для MCP-клиентов и AI-агентов",
+                onClick = onOpenMcp
+            )
+            ProfileMenuItem(
+                icon = Icons.Rounded.SmartToy,
+                title = "Боты",
+                subtitle = "Создание ботов mcp и regular",
+                onClick = onOpenBots
+            )
+            ProfileMenuItem(
+                icon = Icons.Rounded.Public,
+                title = "Инстансы",
+                subtitle = "Официальный сервер и свои инстансы",
+                onClick = onOpenInstances
+            )
+            ProfileMenuItem(
+                icon = Icons.Rounded.Description,
+                title = "Документы и лицензия",
+                subtitle = "Политика, условия AGPL-3.0",
+                onClick = onOpenLegal
+            )
+            ProfileMenuItem(
+                icon = Icons.Rounded.Logout,
+                title = "Выйти",
+                subtitle = "Удалить токен сессии с устройства",
+                tint = MaterialTheme.colorScheme.error,
+                onClick = {
+                    app.logout()
+                    onLoggedOut()
+                }
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "Kittee Plus · AGPL-3.0-or-later · данные аккаунта хранятся на выбранном инстансе",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    if (showEditName) {
+        InputDialog(
+            title = "Отображаемое имя",
+            initial = me.displayName.orEmpty(),
+            label = "Имя (1–64 символа)",
+            confirmText = "Сохранить",
+            onDismiss = { showEditName = false },
+            onConfirm = { value, done ->
+                if (value.trim().isEmpty() || value.trim().length > 64) {
+                    done(Result.failure(IllegalArgumentException("Имя должно быть от 1 до 64 символов")))
+                } else {
+                    app.updateDisplayName(value.trim()) { result ->
+                        result.onSuccess {
+                            Toast.makeText(context, "Имя обновлено", Toast.LENGTH_SHORT).show()
+                            showEditName = false
+                        }
+                        done(result)
+                    }
+                }
+            }
+        )
+    }
+
+    if (showEditEmail) {
+        InputDialog(
+            title = "Почта",
+            initial = me.email.orEmpty(),
+            label = "Email",
+            confirmText = "Отправить письмо",
+            onDismiss = { showEditEmail = false },
+            onConfirm = { value, done ->
+                val email = value.trim()
+                if (!email.contains("@") || !email.contains(".")) {
+                    done(Result.failure(IllegalArgumentException("Введите корректный email")))
+                } else {
+                    app.changeEmail(email) { result ->
+                        result.onSuccess {
+                            Toast.makeText(context, "Письмо для подтверждения отправлено", Toast.LENGTH_LONG).show()
+                            showEditEmail = false
+                        }
+                        done(result)
+                    }
+                }
+            }
+        )
+    }
+
+    if (showChangePassword) {
+        var current by remember { mutableStateOf("") }
+        var next by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!busy) showChangePassword = false },
+            title = { Text("Сменить пароль") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = current,
+                        onValueChange = { current = it; error = null },
+                        label = { Text("Текущий пароль") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = next,
+                        onValueChange = { next = it; error = null },
+                        label = { Text("Новый пароль (от 8 символов)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val err = error
+                    if (!err.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        InfoBanner(err, isError = true)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (current.isBlank()) {
+                            error = "Введите текущий пароль"
+                        } else if (next.length < 8) {
+                            error = "Новый пароль должен быть не короче 8 символов"
+                        } else {
+                            busy = true
+                            app.changePassword(current, next) { result ->
+                                busy = false
+                                result.onSuccess {
+                                    Toast.makeText(context, "Пароль изменён", Toast.LENGTH_SHORT).show()
+                                    showChangePassword = false
+                                }.onFailure { error = it.userMessage() }
+                            }
+                        }
+                    },
+                    enabled = !busy
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text("Изменить")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showChangePassword = false }, enabled = !busy) { Text("Отмена") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun InputDialog(
+    title: String,
+    initial: String,
+    label: String,
+    confirmText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, (Result<Unit>) -> Unit) -> Unit
+) {
+    var value by remember { mutableStateOf(initial) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it; error = null },
+                    label = { Text(label) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val err = error
+                if (!err.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    InfoBanner(err, isError = true)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    busy = true
+                    error = null
+                    onConfirm(value) { result ->
+                        busy = false
+                        result.onFailure { error = it.userMessage() }
+                    }
+                },
+                enabled = !busy
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(confirmText)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Отмена") }
+        }
+    )
+}
+
+@Composable
+private fun ProfileMenuItem(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = tint.copy(alpha = 0.14f),
+                contentColor = tint,
+                modifier = Modifier.size(42.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

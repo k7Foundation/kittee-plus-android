@@ -1,0 +1,555 @@
+/*
+ * Kittee Plus Android client
+ * Copyright (C) 2026 Kittee Foundation
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+package ru.kittee.plus.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import ru.kittee.plus.AppContainer
+import ru.kittee.plus.data.ApiException
+import ru.kittee.plus.data.AppInstance
+import ru.kittee.plus.data.InstanceConfig
+import ru.kittee.plus.data.KitteeApi
+import ru.kittee.plus.data.KitteeRepository
+import ru.kittee.plus.data.OFFICIAL_INSTANCE_ID
+import ru.kittee.plus.data.UserDto
+import ru.kittee.plus.data.userMessage
+
+data class AppUiState(
+    val initializing: Boolean = true,
+    val instances: List<AppInstance> = emptyList(),
+    val activeInstanceId: String = OFFICIAL_INSTANCE_ID,
+    val config: InstanceConfig? = null,
+    val configError: String? = null,
+    val token: String? = null,
+    val me: UserDto? = null,
+    val authLoading: Boolean = false,
+    val authError: String? = null,
+    val authInfo: String? = null,
+    val verifyEmail: String? = null,
+    val verifyRequestedAt: String? = null,
+    val verifyLoading: Boolean = false,
+    val verifyError: String? = null,
+    val verifyInfo: String? = null,
+    val emailSaving: Boolean = false,
+    val emailError: String? = null
+)
+
+class AppViewModel(private val container: AppContainer) : ViewModel() {
+    private val repo: KitteeRepository = container.repository
+    private val api: KitteeApi = container.api
+
+    private val _state = MutableStateFlow(AppUiState())
+    val state: StateFlow<AppUiState> = _state.asStateFlow()
+
+    private var pendingCredentials: Pair<String, String>? = null
+
+    init {
+        repo.onUnauthorized = {
+            viewModelScope.launch { handleSessionExpired() }
+        }
+        bootstrap()
+    }
+
+    private fun bootstrap() {
+        viewModelScope.launch {
+            _state.update { it.copy(initializing = true) }
+            var config: InstanceConfig? = null
+            var configError: String? = null
+            try {
+                config = api.fetchConfig(repo.activeInstance().url)
+                applyConfigToInstance(config)
+            } catch (e: Exception) {
+                configError = e.userMessage()
+            }
+
+            val token = repo.token()
+            var me: UserDto? = null
+            var authError: String? = null
+            if (token != null) {
+                try {
+                    me = api.me()
+                } catch (e: ApiException) {
+                    if (e.status == 401) {
+                        repo.clearToken()
+                    } else {
+                        authError = e.userMessage()
+                    }
+                } catch (e: Exception) {
+                    authError = e.userMessage()
+                }
+            }
+            val finalToken = if (me != null) token else null
+            _state.update {
+                it.copy(
+                    initializing = false,
+                    instances = repo.instances(),
+                    activeInstanceId = repo.activeId(),
+                    config = config,
+                    configError = configError,
+                    token = finalToken,
+                    me = me,
+                    authError = authError
+                )
+            }
+        }
+    }
+
+    private fun applyConfigToInstance(config: InstanceConfig) {
+        val active = repo.activeInstance()
+        val updated = active.copy(
+            apiBase = config.apiBase.ifBlank { active.apiBase },
+            official = config.officialInstance,
+            kvSupported = config.kvSupported
+        )
+        if (updated != active) repo.updateInstance(updated)
+    }
+
+    fun refreshConfig() {
+        viewModelScope.launch {
+            _state.update { it.copy(configError = null) }
+            try {
+                val config = api.fetchConfig(repo.activeInstance().url)
+                applyConfigToInstance(config)
+                _state.update {
+                    it.copy(
+                        config = config,
+                        instances = repo.instances(),
+                        activeInstanceId = repo.activeId()
+                    )
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(configError = e.userMessage()) }
+            }
+        }
+    }
+
+    fun selectInstance(instanceId: String) {
+        if (instanceId == repo.activeId()) return
+        viewModelScope.launch {
+            repo.setActive(instanceId)
+            pendingCredentials = null
+            val newToken = repo.token()
+            _state.update {
+                it.copy(
+                    activeInstanceId = repo.activeId(),
+                    config = null,
+                    configError = null,
+                    token = newToken,
+                    me = null,
+                    authError = null,
+                    authInfo = null,
+                    verifyEmail = null,
+                    verifyRequestedAt = null,
+                    verifyLoading = false,
+                    verifyError = null,
+                    verifyInfo = null,
+                    emailSaving = false,
+                    emailError = null
+                )
+            }
+            refreshConfig()
+            if (newToken != null) {
+                try {
+                    val me = api.me()
+                    _state.update { it.copy(token = newToken, me = me, authError = null) }
+                } catch (e: ApiException) {
+                    if (e.status == 401) repo.clearToken()
+                    _state.update {
+                        it.copy(
+                            token = null,
+                            me = null,
+                            authError = if (e.status == 401) "Сессия истекла — войдите снова." else e.userMessage()
+                        )
+                    }
+                } catch (e: Exception) {
+                    _state.update { it.copy(token = null, me = null, authError = e.userMessage()) }
+                }
+            }
+        }
+    }
+
+    fun addInstance(name: String, rawUrl: String, onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val cleanUrl = rawUrl.trim().trimEnd('/')
+                val config = api.fetchConfig(cleanUrl)
+                val host = cleanUrl.substringAfter("://").substringBefore("/")
+                val instance = AppInstance(
+                    id = repo.newCustomInstanceId(),
+                    name = name.trim().ifBlank { config.instanceName.ifBlank { host } },
+                    url = cleanUrl,
+                    apiBase = config.apiBase.ifBlank { "/api/v1" },
+                    official = config.officialInstance,
+                    kvSupported = config.kvSupported
+                )
+                repo.addInstance(instance)
+                _state.update { it.copy(instances = repo.instances()) }
+            }
+            onResult(result.map { Unit })
+        }
+    }
+
+    fun removeInstance(instanceId: String) {
+        if (instanceId == OFFICIAL_INSTANCE_ID) return
+        val wasActive = instanceId == repo.activeId()
+        repo.removeInstance(instanceId)
+        _state.update { it.copy(instances = repo.instances()) }
+        if (wasActive) {
+            repo.setActive(OFFICIAL_INSTANCE_ID)
+            val newToken = repo.token()
+            _state.update {
+                it.copy(
+                    activeInstanceId = OFFICIAL_INSTANCE_ID,
+                    config = null,
+                    token = newToken,
+                    me = null,
+                    authError = null,
+                    authInfo = null,
+                    verifyEmail = null,
+                    verifyRequestedAt = null,
+                    verifyError = null,
+                    verifyInfo = null
+                )
+            }
+            refreshConfig()
+            if (newToken != null) {
+                viewModelScope.launch {
+                    try {
+                        val me = api.me()
+                        _state.update { it.copy(token = newToken, me = me) }
+                    } catch (e: ApiException) {
+                        if (e.status == 401) repo.clearToken()
+                        _state.update {
+                            it.copy(
+                                token = null,
+                                me = null,
+                                authError = if (e.status == 401) "Сессия истекла — войдите снова." else e.userMessage()
+                            )
+                        }
+                    } catch (e: Exception) {
+                        _state.update { it.copy(token = null, me = null, authError = e.userMessage()) }
+                    }
+                }
+            }
+        }
+    }
+
+    fun login(identifier: String, password: String) {
+        viewModelScope.launch { performLogin(identifier.trim(), password) }
+    }
+
+    private suspend fun performLogin(identifier: String, password: String) {
+        _state.update { it.copy(authLoading = true, authError = null, authInfo = null) }
+        try {
+            val response = api.login(identifier, password)
+            if (response.token.isBlank()) {
+                throw ApiException(0, "Сервер не выдал токен сессии", null)
+            }
+            repo.saveToken(response.token)
+            val me = try {
+                api.me()
+            } catch (_: Exception) {
+                response.user
+            }
+            pendingCredentials = null
+            _state.update {
+                it.copy(
+                    authLoading = false,
+                    token = response.token,
+                    me = me,
+                    authError = null,
+                    authInfo = null,
+                    verifyEmail = null,
+                    verifyRequestedAt = null,
+                    verifyLoading = false,
+                    verifyError = null,
+                    verifyInfo = null,
+                    emailError = null
+                )
+            }
+        } catch (e: ApiException) {
+            if (e.code == "email_not_verified") {
+                pendingCredentials = identifier to password
+                val emailGuess = if (identifier.contains("@")) identifier else ""
+                var requestedAt: String? = null
+                if (emailGuess.isNotBlank()) {
+                    runCatching { api.checkVerifyNeed(emailGuess) }
+                        .onSuccess { if (it.needVerify) requestedAt = it.verificationRequestedAt }
+                }
+                _state.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = null,
+                        verifyEmail = emailGuess,
+                        verifyRequestedAt = requestedAt,
+                        verifyLoading = false,
+                        verifyError = null,
+                        verifyInfo = if (requestedAt != null) {
+                            "Письмо для подтверждения отправлено на $emailGuess"
+                        } else {
+                            "Подтвердите почту, чтобы войти в аккаунт"
+                        }
+                    )
+                }
+            } else {
+                _state.update { it.copy(authLoading = false, authError = e.userMessage()) }
+            }
+        } catch (e: Exception) {
+            _state.update { it.copy(authLoading = false, authError = e.userMessage()) }
+        }
+    }
+
+    fun register(email: String, login: String, password: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(authLoading = true, authError = null, authInfo = null) }
+            try {
+                api.register(email.trim(), login.trim(), password)
+                _state.update { it.copy(authInfo = "Аккаунт создан! Выполняем вход…") }
+                performLogin(login.trim(), password)
+            } catch (e: Exception) {
+                _state.update { it.copy(authLoading = false, authError = e.userMessage()) }
+            }
+        }
+    }
+
+    fun resendVerification(email: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(verifyLoading = true, verifyError = null) }
+            try {
+                api.resendVerification(email.trim())
+                _state.update {
+                    it.copy(
+                        verifyLoading = false,
+                        verifyEmail = email.trim(),
+                        verifyRequestedAt = java.time.Instant.now().toString(),
+                        verifyInfo = "Письмо отправлено повторно. Проверьте почту."
+                    )
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(verifyLoading = false, verifyError = e.userMessage()) }
+            }
+        }
+    }
+
+    fun checkVerificationStatus(email: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(verifyLoading = true, verifyError = null) }
+            try {
+                val result = api.checkVerifyNeed(email.trim().ifBlank { null })
+                if (result.needVerify) {
+                    _state.update {
+                        it.copy(
+                            verifyLoading = false,
+                            verifyEmail = email.trim(),
+                            verifyRequestedAt = result.verificationRequestedAt,
+                            verifyInfo = "Почта ещё не подтверждена. Письмо отправлено повторно."
+                        )
+                    }
+                } else {
+                    val creds = pendingCredentials
+                    if (creds != null) {
+                        _state.update {
+                            it.copy(
+                                verifyLoading = false,
+                                verifyError = null,
+                                verifyInfo = "Почта подтверждена! Выполняем вход…"
+                            )
+                        }
+                        performLogin(creds.first, creds.second)
+                    } else {
+                        _state.update {
+                            it.copy(
+                                verifyLoading = false,
+                                verifyEmail = null,
+                                verifyRequestedAt = null,
+                                verifyError = null,
+                                verifyInfo = null,
+                                authInfo = "Почта подтверждена — войдите в аккаунт."
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(verifyLoading = false, verifyError = e.userMessage()) }
+            }
+        }
+    }
+
+    fun backToLogin() {
+        pendingCredentials = null
+        _state.update {
+            it.copy(
+                verifyEmail = null,
+                verifyRequestedAt = null,
+                verifyLoading = false,
+                verifyError = null,
+                verifyInfo = null
+            )
+        }
+    }
+
+    /** Обработка deep link подтверждения почты (kitteeplus://verify?token=...). */
+    fun handleVerifyToken(token: String) {
+        if (token.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(verifyLoading = true, verifyError = null) }
+            try {
+                api.verifyEmail(token)
+                val creds = pendingCredentials
+                when {
+                    _state.value.token != null -> {
+                        refreshMeInternal()
+                        _state.update {
+                            it.copy(
+                                verifyLoading = false,
+                                verifyEmail = null,
+                                verifyRequestedAt = null,
+                                verifyInfo = null,
+                                authInfo = "Почта подтверждена."
+                            )
+                        }
+                    }
+                    creds != null -> {
+                        _state.update {
+                            it.copy(verifyInfo = "Почта подтверждена! Выполняем вход…")
+                        }
+                        performLogin(creds.first, creds.second)
+                    }
+                    else -> {
+                        _state.update {
+                            it.copy(
+                                verifyLoading = false,
+                                verifyEmail = null,
+                                verifyRequestedAt = null,
+                                verifyError = null,
+                                verifyInfo = null,
+                                authInfo = "Почта подтверждена — войдите в аккаунт."
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(verifyLoading = false, verifyError = e.userMessage()) }
+            }
+        }
+    }
+
+    fun submitEmail(email: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(emailSaving = true, emailError = null) }
+            try {
+                api.submitEmail(email.trim())
+                refreshMeInternal()
+                _state.update {
+                    it.copy(
+                        emailSaving = false,
+                        emailError = null,
+                        authInfo = "Письмо для подтверждения отправлено на ${email.trim()}",
+                        me = it.me?.copy(
+                            email = email.trim(),
+                            emailMissing = false,
+                            emailVerified = false
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(emailSaving = false, emailError = e.userMessage()) }
+            }
+        }
+    }
+
+    fun refreshMe() {
+        viewModelScope.launch { refreshMeInternal() }
+    }
+
+    private suspend fun refreshMeInternal() {
+        runCatching { api.me() }.onSuccess { me ->
+            _state.update { it.copy(me = me) }
+        }
+    }
+
+    fun updateDisplayName(name: String, onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching {
+                api.updateMe(name.trim())
+                refreshMeInternal()
+            }
+            onResult(result.map { Unit })
+        }
+    }
+
+    fun changeEmail(email: String, onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching {
+                api.submitEmail(email.trim())
+                refreshMeInternal()
+            }
+            onResult(result.map { Unit })
+        }
+    }
+
+    fun changePassword(current: String, newPassword: String, onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { api.changePassword(current, newPassword) }
+            onResult(result.map { Unit })
+        }
+    }
+
+    fun logout() {
+        repo.clearToken()
+        pendingCredentials = null
+        _state.update {
+            it.copy(
+                token = null,
+                me = null,
+                verifyEmail = null,
+                verifyRequestedAt = null,
+                verifyLoading = false,
+                verifyError = null,
+                verifyInfo = null,
+                authError = null,
+                authInfo = null,
+                emailSaving = false,
+                emailError = null
+            )
+        }
+    }
+
+    private fun handleSessionExpired() {
+        if (_state.value.token == null) return
+        repo.clearToken()
+        pendingCredentials = null
+        _state.update {
+            it.copy(
+                token = null,
+                me = null,
+                verifyEmail = null,
+                verifyRequestedAt = null,
+                verifyError = null,
+                verifyInfo = null,
+                authError = "Сессия истекла — войдите снова.",
+                authInfo = null
+            )
+        }
+    }
+}
+
+class AppViewModelFactory(private val container: AppContainer) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(AppViewModel::class.java)) {
+            return AppViewModel(container) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+    }
+}
