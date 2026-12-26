@@ -11,10 +11,14 @@ import android.graphics.Typeface
 import android.graphics.fonts.Font as PlatformFont
 import android.graphics.fonts.FontFamily as PlatformFontFamily
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+
+/** Цветное семейство эмодзи, выбранное с учётом настройки 3D-эмодзи. */
+val LocalEmojiFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 
 /**
  * Два вариативных шрифта Kittee:
@@ -88,7 +92,24 @@ private class KitteeFontFamilies(context: Context, useThreeDEmoji: Boolean) {
                 .getOrDefault(FontFamily.Default)
         }
     }
+
+    /** Шрифт только для эмодзи: цветной глиф выбирается первым, без текстовых фолбэков. */
+    val emojiFontFamily: FontFamily by lazy {
+        val families = emojiFamilies
+        if (families.isEmpty()) {
+            FontFamily.Default
+        } else {
+            runCatching {
+                val builder = Typeface.CustomFallbackBuilder(families.first())
+                families.drop(1).forEach { builder.addCustomFallback(it) }
+                FontFamily(builder.setSystemFallback("sans-serif").build())
+            }.getOrDefault(FontFamily.Default)
+        }
+    }
 }
+
+fun kitteeEmojiFontFamily(context: Context, useThreeDEmoji: Boolean = false): FontFamily =
+    KitteeFontFamilies(context.applicationContext, useThreeDEmoji).emojiFontFamily
 
 fun kitteeTypography(context: Context, useThreeDEmoji: Boolean = false): Typography {
     val families = KitteeFontFamilies(context, useThreeDEmoji)

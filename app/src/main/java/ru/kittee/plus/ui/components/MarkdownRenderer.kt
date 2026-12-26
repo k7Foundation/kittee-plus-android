@@ -143,7 +143,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                     else -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    text = inlineMarkdown(text, linkColor),
+                    text = rememberEmojiStyled(inlineMarkdown(text, linkColor), style),
                     style = style,
                     modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
                 )
@@ -170,9 +170,11 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                                 .width(4.dp)
                                 .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
                         )
+                        val quoteText = inlineMarkdown(quote.joinToString("\n"), linkColor)
+                        val quoteStyle = MaterialTheme.typography.bodyMedium
                         Text(
-                            text = inlineMarkdown(quote.joinToString("\n"), linkColor),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = rememberEmojiStyled(quoteText, quoteStyle),
+                            style = quoteStyle,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
@@ -208,9 +210,13 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                 paragraph += currentTrimmed
                 i++
             }
+            val paragraphStyle = MaterialTheme.typography.bodyMedium
             Text(
-                text = inlineMarkdown(paragraph.joinToString("\n"), linkColor),
-                style = MaterialTheme.typography.bodyMedium,
+                text = rememberEmojiStyled(
+                    inlineMarkdown(paragraph.joinToString("\n"), linkColor),
+                    paragraphStyle
+                ),
+                style = paragraphStyle,
                 modifier = Modifier.padding(vertical = 2.dp)
             )
         }
@@ -238,10 +244,13 @@ private fun MarkdownTable(
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             ) {
                 for (column in 0 until columns) {
+                    val headerStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                     Text(
-                        text = inlineMarkdown(header.getOrElse(column) { "" }, linkColor),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
+                        text = rememberEmojiStyled(
+                            inlineMarkdown(header.getOrElse(column) { "" }, linkColor),
+                            headerStyle
+                        ),
+                        style = headerStyle,
                         textAlign = alignments.getOrElse(column) { TextAlign.Start },
                         modifier = Modifier
                             .weight(1f)
@@ -253,9 +262,13 @@ private fun MarkdownTable(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(modifier = Modifier.fillMaxWidth()) {
                     for (column in 0 until columns) {
+                        val cellStyle = MaterialTheme.typography.bodySmall
                         Text(
-                            text = inlineMarkdown(row.getOrElse(column) { "" }, linkColor),
-                            style = MaterialTheme.typography.bodySmall,
+                            text = rememberEmojiStyled(
+                                inlineMarkdown(row.getOrElse(column) { "" }, linkColor),
+                                cellStyle
+                            ),
+                            style = cellStyle,
                             textAlign = alignments.getOrElse(column) { TextAlign.Start },
                             modifier = Modifier
                                 .weight(1f)
@@ -300,9 +313,10 @@ private fun MarkdownListItem(item: String, index: Int, linkColor: Color) {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.widthIn(min = 22.dp)
         )
+        val itemStyle = MaterialTheme.typography.bodyMedium
         Text(
-            text = inlineMarkdown(content, linkColor),
-            style = MaterialTheme.typography.bodyMedium,
+            text = rememberEmojiStyled(inlineMarkdown(content, linkColor), itemStyle),
+            style = itemStyle,
             modifier = Modifier.weight(1f)
         )
     }

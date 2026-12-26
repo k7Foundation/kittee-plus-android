@@ -32,9 +32,9 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,16 +46,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import ru.kittee.plus.R
 import ru.kittee.plus.ui.i18n.tr
 
 /**
- * WYSIWYG-редактор постов: поле ввода с Markdown-разметкой, полная панель
- * форматирования на нативных M3-кнопках с Rounded-иконками и живого
- * предпросмотра (включая таблицы, списки, цитаты и блоки кода).
+ * WYSIWYG-редактор постов: само поле ввода одновременно служит и редактором,
+ * и предпросмотром (отдельная плашка предпросмотра не нужна). Сверху —
+ * панель форматирования на нативных M3-кнопках с Rounded-иконками.
  *
  * Введённый текст хранится как Markdown и отправляется на сервер в поле `body`;
  * сервер сам рендерит его в безопасный `body_html`.
@@ -172,6 +171,8 @@ fun WysiwygEditor(
             Spacer(Modifier.height(8.dp))
         }
 
+        val fieldStyle = LocalTextStyle.current
+        val emojiTransformation = rememberEmojiVisualTransformation(fieldStyle.fontSize)
         OutlinedTextField(
             value = fieldValue,
             onValueChange = {
@@ -182,40 +183,9 @@ fun WysiwygEditor(
             minLines = minLines,
             maxLines = maxLines,
             shape = MaterialTheme.shapes.large,
+            visualTransformation = emojiTransformation,
             modifier = Modifier.fillMaxWidth()
         )
-
-        if (markdownEnabled) {
-            Spacer(Modifier.height(10.dp))
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = tr(R.string.wysiwyg_preview_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    if (fieldValue.text.isBlank()) {
-                        Text(
-                            text = tr(R.string.wysiwyg_empty_preview),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        MarkdownText(markdown = fieldValue.text)
-                    }
-                }
-            }
-        }
     }
 }
 

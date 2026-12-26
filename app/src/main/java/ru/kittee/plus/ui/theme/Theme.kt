@@ -78,6 +78,9 @@ fun KitteePlusTheme(
     val typography = remember(context, use3DEmoji.value) {
         runCatching { kitteeTypography(context, use3DEmoji.value) }.getOrDefault(Typography())
     }
+    val emojiFontFamily = remember(context, use3DEmoji.value) {
+        runCatching { kitteeEmojiFontFamily(context, use3DEmoji.value) }.getOrDefault(androidx.compose.ui.text.font.FontFamily.Default)
+    }
     val colorScheme = when {
         amoled.value -> KitteeAmoledColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
@@ -87,7 +90,10 @@ fun KitteePlusTheme(
         else -> KitteeLightColorScheme
     }
 
-    CompositionLocalProvider(LocalHideAllStrings provides hideStrings.value) {
+    CompositionLocalProvider(
+        LocalHideAllStrings provides hideStrings.value,
+        LocalEmojiFontFamily provides emojiFontFamily
+    ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),

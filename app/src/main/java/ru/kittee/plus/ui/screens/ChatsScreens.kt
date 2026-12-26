@@ -86,6 +86,7 @@ import ru.kittee.plus.ui.components.KitteeLoading
 import ru.kittee.plus.ui.components.KitteePullToRefreshBox
 import ru.kittee.plus.ui.components.ReportDialog
 import ru.kittee.plus.ui.components.ReportTarget
+import ru.kittee.plus.ui.components.rememberEmojiStyled
 import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
 
@@ -499,9 +500,10 @@ private fun MessageBubble(message: MessageDto, isMine: Boolean, onReport: (() ->
                 contentColor = textColor,
                 modifier = Modifier.widthIn(max = 280.dp)
             ) {
+                val messageStyle = MaterialTheme.typography.bodyMedium
                 Text(
-                    message.textValue(),
-                    style = MaterialTheme.typography.bodyMedium,
+                    rememberEmojiStyled(message.textValue(), messageStyle),
+                    style = messageStyle,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                 )
             }

@@ -22,11 +22,4 @@
     <string name="lab_fun_section">Fun settings</string>
     <string name="lab_fun_hide_strings_title">Turn off all strings</string>
     <string name="lab_fun_hide_strings_subtitle">Hides all interface text outside Lab. Lab controls stay visible so you can turn it back on.</string>
-
-    <string name="tab_layout_title">Tab layout</string>
-    <string name="tab_layout_subtitle">Choose the look of the bottom navigation bar</string>
-    <string name="tab_layout_regular">Regular</string>
-    <string name="tab_layout_regular_subtitle">Tabs with icons and labels</string>
-    <string name="tab_layout_floating">Floating</string>
-    <string name="tab_layout_floating_subtitle">Icons only, floating bar without labels</string>
 </resources>

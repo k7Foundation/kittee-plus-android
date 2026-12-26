@@ -22,11 +22,4 @@
     <string name="lab_fun_section">Забавные настройки</string>
     <string name="lab_fun_hide_strings_title">Выключить все стринги</string>
     <string name="lab_fun_hide_strings_subtitle">Скрывает весь текст интерфейса вне Lab. Элементы управления Lab остаются видимыми, чтобы настройку можно было вернуть.</string>
-
-    <string name="tab_layout_title">Макет вкладок</string>
-    <string name="tab_layout_subtitle">Выберите оформление нижней панели навигации</string>
-    <string name="tab_layout_regular">Обычная</string>
-    <string name="tab_layout_regular_subtitle">Вкладки с иконкой и подписью</string>
-    <string name="tab_layout_floating">Плавающая</string>
-    <string name="tab_layout_floating_subtitle">Только иконки, плавающая панель без текста</string>
 </resources>

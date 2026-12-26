@@ -82,6 +82,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,6 +122,7 @@ import ru.kittee.plus.ui.components.ReportTarget
 import ru.kittee.plus.ui.components.SubscriptionListMode
 import ru.kittee.plus.ui.components.SubscriptionsSheet
 import ru.kittee.plus.ui.components.WysiwygEditor
+import ru.kittee.plus.ui.components.rememberEmojiStyled
 import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
 import kotlinx.serialization.json.JsonPrimitive
@@ -316,17 +319,42 @@ fun ComposePostSheet(
         uris = (uris + picked).distinct().take(4)
     }
 
-    ModalBottomSheet(onDismissRequest = { if (!posting) onDismiss() }) {
+    Dialog(
+        onDismissRequest = { if (!posting) onDismiss() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    TopAppBar(
+                        title = { Text(tr(R.string.feed_new_post_title)) },
+                        navigationIcon = {
+                            IconButton(onClick = { if (!posting) onDismiss() }) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = tr(R.string.common_close)
+                                )
+                            }
+                        }
+                    )
+                }
+            ) { padding ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
+                .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text(tr(R.string.feed_new_post_title), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(4.dp))
             Text(
                 tr(R.string.feed_new_post_subtitle),
                 style = MaterialTheme.typography.bodySmall,
@@ -337,8 +365,8 @@ fun ComposePostSheet(
                 value = body,
                 onValueChange = { body = it; error = null },
                 placeholder = tr(R.string.feed_post_hint),
-                minLines = 4,
-                maxLines = 8,
+                minLines = 12,
+                maxLines = Int.MAX_VALUE,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
@@ -424,6 +452,8 @@ fun ComposePostSheet(
                 } else {
                     Text(tr(R.string.common_publish))
                 }
+            }
+        }
             }
         }
     }
@@ -557,7 +587,13 @@ fun CommentsScreen(
                         )
                         if (post.body.isNotBlank()) {
                             Spacer(Modifier.height(4.dp))
-                            Text(post.body, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                            val postBodyStyle = MaterialTheme.typography.bodyMedium
+        Text(
+            rememberEmojiStyled(post.body, postBodyStyle),
+            style = postBodyStyle,
+            maxLines = 6,
+            overflow = TextOverflow.Ellipsis
+        )
                         }
                     }
                 }
@@ -679,7 +715,8 @@ private fun CommentRow(
                     }
                 }
                 Spacer(Modifier.height(2.dp))
-                Text(comment.body, style = MaterialTheme.typography.bodyMedium)
+                val commentStyle = MaterialTheme.typography.bodyMedium
+        Text(rememberEmojiStyled(comment.body, commentStyle), style = commentStyle)
             }
         }
     }

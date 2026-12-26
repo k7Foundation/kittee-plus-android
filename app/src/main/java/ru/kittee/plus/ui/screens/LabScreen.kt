@@ -23,12 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.EmojiEmotions
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Smartphone
@@ -55,8 +51,6 @@ import androidx.compose.ui.unit.dp
 import ru.kittee.plus.R
 import ru.kittee.plus.data.LabPrefs
 import ru.kittee.plus.ui.components.InfoBanner
-import ru.kittee.plus.ui.components.KitteeBottomBar
-import ru.kittee.plus.ui.components.KitteeTab
 
 /**
  * Kittee Lab — скрытое меню экспериментальных функций.
@@ -76,7 +70,6 @@ fun LabScreen(onBack: () -> Unit) {
     var enabled by remember(context) { mutableStateOf(LabPrefs.isThreeDEmojiEnabled(context)) }
     var overridden by remember(context) { mutableStateOf(LabPrefs.hasOverride(context)) }
     var hideAllStrings by remember(context) { mutableStateOf(LabPrefs.isHideAllStringsEnabled(context)) }
-    var tabLayout by remember(context) { mutableStateOf(LabPrefs.tabLayout(context)) }
 
     Scaffold(topBar = { SettingsTopBar("Lab", onBack) }) { padding ->
         Column(
@@ -341,117 +334,7 @@ fun LabScreen(onBack: () -> Unit) {
                 }
             }
 
-            // Макет вкладок (Lower nav bar layout).
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        stringResource(R.string.tab_layout_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.tab_layout_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TabLayoutOption(
-                            selected = tabLayout == LabPrefs.TAB_LAYOUT_REGULAR,
-                            title = stringResource(R.string.tab_layout_regular),
-                            subtitle = stringResource(R.string.tab_layout_regular_subtitle),
-                            onClick = {
-                                LabPrefs.setTabLayout(context, LabPrefs.TAB_LAYOUT_REGULAR)
-                                tabLayout = LabPrefs.TAB_LAYOUT_REGULAR
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        TabLayoutOption(
-                            selected = tabLayout == LabPrefs.TAB_LAYOUT_FLOATING,
-                            title = stringResource(R.string.tab_layout_floating),
-                            subtitle = stringResource(R.string.tab_layout_floating_subtitle),
-                            onClick = {
-                                LabPrefs.setTabLayout(context, LabPrefs.TAB_LAYOUT_FLOATING)
-                                tabLayout = LabPrefs.TAB_LAYOUT_FLOATING
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    // Визуальный превью выбранного макета.
-                    TabLayoutPreview(layout = tabLayout)
-                }
-            }
         }
-    }
-}
-
-@Composable
-private fun TabLayoutOption(
-    selected: Boolean,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.clickable(onClick = onClick)
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp).fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
-            )
-        }
-    }
-}
-
-@Composable
-private fun TabLayoutPreview(layout: String) {
-    val tabs = listOf(
-        KitteeTab(stringResource(R.string.feed_title), Icons.Rounded.Home),
-        KitteeTab(stringResource(R.string.chats_title), Icons.AutoMirrored.Rounded.Chat),
-        KitteeTab(stringResource(R.string.notif_title), Icons.Rounded.Notifications),
-        KitteeTab(stringResource(R.string.profile_title), Icons.Rounded.Person)
-    )
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        KitteeBottomBar(
-            tabs = tabs,
-            selectedTab = 0,
-            onTabClick = {},
-            tabLayout = layout,
-            notifications = 0,
-            onNewPost = {},
-            newPostLabel = stringResource(R.string.main_new_post),
-            applySystemInsets = false
-        )
     }
 }
 

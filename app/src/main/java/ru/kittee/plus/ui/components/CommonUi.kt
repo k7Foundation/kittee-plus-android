@@ -541,9 +541,10 @@ fun PostCard(
                 PostBodyHtml(html = bodyHtml)
             } else if (!cleanMarkdown.isNullOrBlank()) {
                 Spacer(Modifier.height(12.dp))
+                val bodyStyle = MaterialTheme.typography.bodyLarge
                 Text(
-                    cleanMarkdown,
-                    style = MaterialTheme.typography.bodyLarge,
+                    rememberEmojiStyled(cleanMarkdown, bodyStyle),
+                    style = bodyStyle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -683,9 +684,10 @@ private fun PostBodyHtml(html: String) {
             }
         )
     }
+    val bodyStyle = MaterialTheme.typography.bodyLarge
     Text(
-        text = text,
-        style = MaterialTheme.typography.bodyLarge,
+        text = rememberEmojiStyled(text, bodyStyle),
+        style = bodyStyle,
         color = MaterialTheme.colorScheme.onSurface
     )
 }

@@ -47,7 +47,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.kittee.plus.AppContainer
 import ru.kittee.plus.BuildConfig
@@ -292,38 +291,20 @@ private fun MainTabs(
     var startupUpdateRelease by remember { mutableStateOf<AppRelease?>(null) }
     var startupUpdateError by remember { mutableStateOf<String?>(null) }
     var showStartupUpdateDialog by remember { mutableStateOf(false) }
-    var lastNotifiedReleaseTag by remember { mutableStateOf<String?>(null) }
-
     LaunchedEffect(Unit) { notificationsViewModel.ensureLoaded() }
 
-    // Постоянная фоновая проверка обновлений: при запуске показываем результат,
-    // далее проверяем каждые 15 минут и повторно показываем диалог только для
-    // нового релиза. BuildConfig.RELEASE_TAG сравнивается с самым свежим
-    // релизом GitHub (включая pre-release) по published_at.
+    // Однократная проверка обновлений при запуске. BuildConfig.RELEASE_TAG
+    // сравнивается с самым свежим релизом GitHub (включая pre-release) по published_at.
     LaunchedEffect(state.me?.id, state.activeInstanceId) {
         if (state.me == null) return@LaunchedEffect
-        var firstCheck = true
-        while (true) {
-            try {
-                val release = container.api.latestRelease()
-                startupUpdateRelease = release
-                startupUpdateError = null
-                val installedTag = BuildConfig.RELEASE_TAG
-                val hasUpdate = release != null && installedTag != "dev" && release.tag != installedTag
-                if (firstCheck || (hasUpdate && release != null && release.tag != lastNotifiedReleaseTag)) {
-                    if (hasUpdate && release != null) lastNotifiedReleaseTag = release.tag
-                    showStartupUpdateDialog = true
-                }
-            } catch (e: Exception) {
-                if (firstCheck) {
-                    startupUpdateError = e.userMessage()
-                    showStartupUpdateDialog = true
-                }
-            } finally {
-                firstCheck = false
-            }
-            delay(15 * 60 * 1000L)
+        try {
+            startupUpdateRelease = container.api.latestRelease()
+            startupUpdateError = null
+        } catch (e: Exception) {
+            startupUpdateRelease = null
+            startupUpdateError = e.userMessage()
         }
+        showStartupUpdateDialog = true
     }
 
     // Команда Client/Update приходит по WebSocket или в истории уведомлений.
@@ -412,18 +393,6 @@ private fun MainTabs(
         KitteeTab(tr(R.string.notif_title), Icons.Rounded.Notifications),
         KitteeTab(tr(R.string.profile_title), Icons.Rounded.Person)
     )
-    var tabLayout by remember { mutableStateOf(LabPrefs.tabLayout(mainCtx)) }
-    DisposableEffect(mainCtx) {
-        val prefs = LabPrefs.prefs(mainCtx)
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == LabPrefs.KEY_TAB_LAYOUT) {
-                tabLayout = LabPrefs.tabLayout(mainCtx)
-            }
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-
     Scaffold(
         modifier = Modifier.graphicsLayer {
             val p = backProgress.coerceIn(0f, 1f)
@@ -437,7 +406,6 @@ private fun MainTabs(
                 tabs = tabs,
                 selectedTab = selectedTab,
                 onTabClick = { selectedTab = it },
-                tabLayout = tabLayout,
                 notifications = notifications.unread,
                 onNewPost = { showComposer = true },
                 newPostLabel = tr(R.string.main_new_post)

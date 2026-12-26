@@ -107,6 +107,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1349,21 +1351,42 @@ private fun AdminPostComposerSheet(
         uris = (uris + picked).distinct().take(4)
     }
 
-    ModalBottomSheet(onDismissRequest = { if (!posting) onDismiss() }) {
+    Dialog(
+        onDismissRequest = { if (!posting) onDismiss() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    TopAppBar(
+                        title = { Text(tr(R.string.admin_post_composer_title)) },
+                        navigationIcon = {
+                            IconButton(onClick = { if (!posting) onDismiss() }) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = tr(R.string.common_close)
+                                )
+                            }
+                        }
+                    )
+                }
+            ) { padding ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
+                .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text(
-                tr(R.string.admin_post_composer_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Spacer(Modifier.height(4.dp))
             Text(
                 tr(R.string.admin_post_composer_subtitle),
                 style = MaterialTheme.typography.bodySmall,
@@ -1380,8 +1403,8 @@ private fun AdminPostComposerSheet(
                     }
                 },
                 placeholder = tr(R.string.admin_post_composer_placeholder),
-                minLines = 4,
-                maxLines = 8,
+                minLines = 12,
+                maxLines = Int.MAX_VALUE,
                 markdownEnabled = markdown,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1492,6 +1515,8 @@ private fun AdminPostComposerSheet(
                 } else {
                     Text(tr(R.string.common_publish))
                 }
+            }
+        }
             }
         }
     }
