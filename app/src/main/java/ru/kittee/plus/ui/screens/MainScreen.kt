@@ -23,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import ru.kittee.plus.ui.ChatsViewModel
 import ru.kittee.plus.ui.ChatsViewModelFactory
 import ru.kittee.plus.ui.components.KitteeBottomBar
 import ru.kittee.plus.ui.components.KitteeTab
+import ru.kittee.plus.ui.components.LocalClientUpdateAction
 import ru.kittee.plus.ui.FeedViewModel
 import ru.kittee.plus.ui.FeedViewModelFactory
 import ru.kittee.plus.ui.NotificationsViewModel
@@ -105,11 +107,15 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
 
     var selectedPost by remember { mutableStateOf<PostDto?>(null) }
     var selectedChat by remember { mutableStateOf<ChatDto?>(null) }
+    var postUpdateInfo by remember { mutableStateOf<ClientUpdateInfo?>(null) }
 
     LaunchedEffect(state.activeInstanceId, state.me?.id) {
         app.refreshLegal()
     }
 
+    CompositionLocalProvider(
+        LocalClientUpdateAction provides { info -> postUpdateInfo = info }
+    ) {
     NavHost(navController = navController, startDestination = "home") {
         composable("home") {
             MainTabs(
@@ -243,6 +249,15 @@ fun MainScreen(container: AppContainer, app: AppViewModel, state: AppUiState) {
                 onBack = { navController.popBackStack() }
             )
         }
+    }
+    }
+
+    postUpdateInfo?.let { info ->
+        PostClientUpdateDialog(
+            update = info,
+            checkRelease = { container.api.latestRelease() },
+            onDismiss = { postUpdateInfo = null }
+        )
     }
 
     if (state.legalUpdates.isNotEmpty()) {
@@ -467,4 +482,81 @@ private fun MainTabs(
             }
         )
     }
+}
+
+/** Диалог команды Client/Update из поста: текст команды + проверка последнего релиза. */
+@Composable
+private fun PostClientUpdateDialog(
+    update: ClientUpdateInfo,
+    checkRelease: suspend () -> AppRelease?,
+    onDismiss: () -> Unit
+) {
+    var checking by remember(update) { mutableStateOf(true) }
+    var release by remember(update) { mutableStateOf<AppRelease?>(null) }
+    var error by remember(update) { mutableStateOf<String?>(null) }
+    LaunchedEffect(update) {
+        if (!update.url.isNullOrBlank()) {
+            checking = false
+            return@LaunchedEffect
+        }
+        checking = true
+        error = null
+        try {
+            release = checkRelease()
+        } catch (e: Exception) {
+            error = e.userMessage()
+        } finally {
+            checking = false
+        }
+    }
+    val context = LocalContext.current
+    val installedTag = BuildConfig.RELEASE_TAG
+    val available = release
+    val hasUpdate = error == null && available != null && available.tag != installedTag
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(update.title.ifBlank { tr(R.string.update_dialog_title) }) },
+        text = {
+            Text(
+                buildString {
+                    if (update.text.isNotBlank()) appendLine(update.text.trim())
+                    if (!update.version.isNullOrBlank()) {
+                        appendLine(tr(R.string.client_update_version, update.version))
+                    }
+                    val status = when {
+                        checking -> tr(R.string.update_menu_checking)
+                        error != null -> tr(R.string.update_error, error.orEmpty())
+                        available == null -> tr(R.string.update_no_releases)
+                        installedTag == "dev" -> tr(R.string.update_dev_build, available.tag)
+                        available.tag == installedTag -> tr(R.string.update_up_to_date, available.tag)
+                        else -> tr(R.string.update_available, installedTag, available.tag)
+                    }
+                    append(status)
+                }.trim()
+            )
+        },
+        confirmButton = {
+            if (hasUpdate && available != null) {
+                TextButton(
+                    onClick = {
+                        val url = available.apkUrl ?: available.htmlUrl
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                        onDismiss()
+                    }
+                ) { Text(tr(R.string.update_download)) }
+            } else {
+                TextButton(onClick = onDismiss) { Text(tr(R.string.common_close)) }
+            }
+        },
+        dismissButton = {
+            if (hasUpdate) {
+                TextButton(onClick = onDismiss) { Text(tr(R.string.client_update_later)) }
+            }
+        }
+    )
 }

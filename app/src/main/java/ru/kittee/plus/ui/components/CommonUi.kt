@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -660,6 +661,12 @@ fun PostCard(
 }
 
 /**
+ * Обработчик нажатия на кнопку Client/Update без прямой ссылки: показывает
+ * диалог обновления и проверяет последний релиз. Предоставляется из MainScreen.
+ */
+val LocalClientUpdateAction = staticCompositionLocalOf<((ClientUpdateInfo) -> Unit)?> { null }
+
+/**
  * Безопасный HTML поста (`body_html` после Markdown-рендера и очистки на сервере).
  * Ссылки открываются во внешнем браузере; сам текст остаётся обычным Compose-текстом
  * с фирменными шрифтами темы.
@@ -738,15 +745,19 @@ private fun UnsupportedClientCommandButton(command: String, shortcode: String?) 
 @Composable
 private fun ClientUpdatePostButton(update: ClientUpdateInfo) {
     val context = LocalContext.current
-    val hasUrl = update.url?.isNotBlank() == true
+    val checkUpdate = LocalClientUpdateAction.current
+    val url = update.url?.takeIf { it.isNotBlank() }
     Button(
         onClick = {
-            if (hasUrl) {
-                val url = update.url!!
-                context.startActivity(
-                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+            if (url != null) {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            } else {
+                checkUpdate?.invoke(update)
             }
         },
         colors = ButtonDefaults.buttonColors(
@@ -764,7 +775,7 @@ private fun ClientUpdatePostButton(update: ClientUpdateInfo) {
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (hasUrl) tr(R.string.update_download) else tr(R.string.update_menu_title),
+                text = if (url != null) tr(R.string.update_download) else tr(R.string.update_menu_title),
                 style = MaterialTheme.typography.labelLarge
             )
         }

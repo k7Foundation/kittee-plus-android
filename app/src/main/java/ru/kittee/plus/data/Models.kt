@@ -205,33 +205,60 @@ data class PostDto(
     /** Клиентская команда (Client/Update) из `client_command`/`client_commands` поста. */
     fun clientUpdateInfo(): ClientUpdateInfo? {
         val cmd = clientCommand
-        val supported = clientCommands?.firstOrNull { it.supported == true }
+        val supported = clientCommands?.firstOrNull {
+            it.supported && it.command.equals("Client/Update", ignoreCase = true)
+        }
         val param: (String) -> String? = { key ->
             cmd?.get(key)?.let { if (it is JsonPrimitive) it.contentOrNull else null }?.trim()?.ifBlank { null }
         }
-        val command = param("command") ?: (supported?.command.takeIf { it == "Client/Update" }) ?: parseShortcodeCommand(body)
-        if (command != "Client/Update") return null
+        val parsed = parseClientUpdateShortcode(body)
+        val command = param("command")?.takeIf { it.equals("Client/Update", ignoreCase = true) }
+            ?: supported?.command
+            ?: parsed?.let { "Client/Update" }
+        if (!command.equals("Client/Update", ignoreCase = true)) return null
         val title = param("title").orEmpty()
         val fallbackText = param("text") ?: cmd?.get("message")?.let { if (it is JsonPrimitive) it.contentOrNull else null }
         val text = cleanClientUpdateText(body) ?: fallbackText ?: ""
-        val version = param("version") ?: supported?.version
-        val url = sanitizeClientUpdateUrl(param("url") ?: supported?.url)
+        val version = param("version") ?: supported?.version?.takeIf { it.isNotBlank() } ?: parsed?.first
+        val url = sanitizeClientUpdateUrl(
+            param("url") ?: supported?.url?.takeIf { it.isNotBlank() } ?: parsed?.second
+        )
         return ClientUpdateInfo(title = title, text = text, version = version, url = url)
     }
 
-    private fun parseShortcodeCommand(text: String?): String? {
-        val regex = Regex("""(?:@)?#@Client/Update(?:\?([^\s]+))?""")
-        return if (regex.find(text ?: return null) != null) "Client/Update" else null
-    }
+    companion object {
+        private val clientUpdateShortcodeRegex =
+            Regex("""(?i)(?:@)?#@Client/Update(?:\?([^\s]+))?""")
 
-    private fun cleanClientUpdateText(message: String?): String? {
-        val cleaned = message?.replace(Regex("""(?:@)?#@Client/Update(?:\?([^\s]+))?"""), "")?.trim()
-        return cleaned?.takeIf { it.isNotBlank() }
-    }
+        fun cleanClientUpdateText(message: String?): String? {
+            val cleaned = message?.replace(clientUpdateShortcodeRegex, "")?.trim()
+            return cleaned?.takeIf { it.isNotBlank() }
+        }
 
-    private fun sanitizeClientUpdateUrl(raw: String?): String? {
-        val url = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
-        return url.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+        fun sanitizeClientUpdateUrl(raw: String?): String? {
+            val url = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+            return url.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+        }
+
+        /** Разбирает `@#@Client/Update?version=...&url=...` без учёта регистра команды. */
+        fun parseClientUpdateShortcode(message: String?): Pair<String?, String?>? {
+            val match = clientUpdateShortcodeRegex.find(message ?: return null) ?: return null
+            val query = match.groupValues.getOrNull(1).orEmpty()
+            if (query.isBlank()) return null to null
+            var version: String? = null
+            var url: String? = null
+            for (part in query.split('&')) {
+                val key = part.substringBefore('=', "")
+                val value = runCatching {
+                    java.net.URLDecoder.decode(part.substringAfter('=', ""), "UTF-8")
+                }.getOrDefault(part.substringAfter('=', ""))
+                when (key.lowercase()) {
+                    "version" -> version = value.trim().ifBlank { null }
+                    "url" -> url = value.trim().ifBlank { null }
+                }
+            }
+            return version to url
+        }
     }
 }
 
@@ -412,60 +439,28 @@ data class NotificationDto(
     }
 
     fun isClientCommand(): Boolean =
-        type == "client_command" || template == "client_update" || message?.contains(CLIENT_UPDATE_SHORTCODE) == true
+        type == "client_command" || template == "client_update" ||
+            Regex("""(?i)(?:@)?#@Client/Update""").containsMatchIn(message.orEmpty())
 
     /**
      * Разбирает команду `Client/Update` из структурных `params` или шорткода в `message`.
-     * Возвращает null, если это не команда обновления или в ней нет допустимого http(s)-URL.
-     * Произвольные команды и ссылки не исполняются.
+     * Возвращает null, если это не команда обновления. Произвольные команды не исполняются.
      */
     fun clientUpdateInfo(): ClientUpdateInfo? {
         if (!isClientCommand()) return null
         val param: (String) -> String? = { key ->
             params[key]?.let { if (it is JsonPrimitive) it.contentOrNull else null }?.trim()?.ifBlank { null }
         }
-        val parsed = parseClientUpdateShortcode(message)
+        val parsed = PostDto.parseClientUpdateShortcode(message)
         val command = param("command") ?: if (parsed != null) "Client/Update" else null
-        if (command != "Client/Update") return null
+        if (!command.equals("Client/Update", ignoreCase = true)) return null
         val title: String = param("title").orEmpty()
         val fallbackText: String? =
             param("text") ?: params["message"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
-        val text: String = cleanClientUpdateText(message) ?: fallbackText ?: ""
+        val text: String = PostDto.cleanClientUpdateText(message) ?: fallbackText ?: ""
         val version = param("version") ?: parsed?.first
-        val url = sanitizeClientUpdateUrl(param("url") ?: parsed?.second)
+        val url = PostDto.sanitizeClientUpdateUrl(param("url") ?: parsed?.second)
         return ClientUpdateInfo(title = title, text = text, version = version, url = url)
-    }
-
-    companion object {
-        private const val CLIENT_UPDATE_SHORTCODE = "@#@Client/Update"
-        private val shortcodeRegex = Regex("""(?:@)?#@Client/Update(?:\?([^\s]+))?""")
-
-        fun cleanClientUpdateText(message: String?): String? {
-            val cleaned = message?.replace(shortcodeRegex, "")?.trim()
-            return cleaned?.takeIf { it.isNotBlank() }
-        }
-
-        fun sanitizeClientUpdateUrl(raw: String?): String? {
-            val url = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
-            return url.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
-        }
-
-        fun parseClientUpdateShortcode(message: String?): Pair<String?, String?>? {
-            val match = shortcodeRegex.find(message ?: return null) ?: return null
-            val query = match.groupValues.getOrNull(1).orEmpty()
-            if (query.isBlank()) return null to null
-            var version: String? = null
-            var url: String? = null
-            for (part in query.split('&')) {
-                val key = part.substringBefore('=', "")
-                val value = java.net.URLDecoder.decode(part.substringAfter('=', ""), "UTF-8")
-                when (key) {
-                    "version" -> version = value.trim().ifBlank { null }
-                    "url" -> url = value.trim().ifBlank { null }
-                }
-            }
-            return version to url
-        }
     }
 }
 

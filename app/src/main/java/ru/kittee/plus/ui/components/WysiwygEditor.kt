@@ -172,7 +172,7 @@ fun WysiwygEditor(
         }
 
         val fieldStyle = LocalTextStyle.current
-        val emojiTransformation = rememberEmojiVisualTransformation(fieldStyle.fontSize)
+        val markdownPreview = rememberMarkdownVisualTransformation(fieldStyle)
         OutlinedTextField(
             value = fieldValue,
             onValueChange = {
@@ -183,7 +183,8 @@ fun WysiwygEditor(
             minLines = minLines,
             maxLines = maxLines,
             shape = MaterialTheme.shapes.large,
-            visualTransformation = emojiTransformation,
+            textStyle = fieldStyle,
+            visualTransformation = markdownPreview,
             modifier = Modifier.fillMaxWidth()
         )
     }
