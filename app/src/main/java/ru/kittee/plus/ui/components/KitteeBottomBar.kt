@@ -6,10 +6,8 @@
 
 package ru.kittee.plus.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -18,17 +16,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,8 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.foundation.layout.WindowInsets
 import ru.kittee.plus.data.LabPrefs
 
 /** Вкладка нижней навигации Kittee Plus. */
@@ -49,10 +44,10 @@ data class KitteeTab(
 
 /**
  * Нижняя панель навигации на нативных компонентах Material 3 Expressive:
- * - обычный макет: [FlexibleBottomAppBar] (docked toolbar) с встроенной кнопкой нового поста по центру;
+ * - обычный макет: [ShortNavigationBar] с [ShortNavigationBarItem], кнопка нового поста — такая же вкладка;
  * - плавающий макет: [HorizontalFloatingToolbar] только с иконками.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KitteeBottomBar(
     tabs: List<KitteeTab>,
@@ -89,16 +84,12 @@ fun KitteeBottomBar(
                         badge = null
                     )
                 }
-                FilledIconButton(
+                FloatingTabButton(
+                    tab = KitteeTab(newPostLabel, Icons.Rounded.Add),
+                    selected = false,
                     onClick = onNewPost,
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = newPostLabel,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                    badge = null
+                )
                 tabs.drop(2).forEachIndexed { offset, tab ->
                     val index = offset + 2
                     FloatingTabButton(
@@ -111,33 +102,28 @@ fun KitteeBottomBar(
             }
         }
     } else {
-        FlexibleBottomAppBar(
+        ShortNavigationBar(
             modifier = modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            windowInsets = if (applySystemInsets) BottomAppBarDefaults.windowInsets else WindowInsets(0, 0, 0, 0)
+            windowInsets = if (applySystemInsets) NavigationBarDefaults.windowInsets else WindowInsets(0, 0, 0, 0)
         ) {
             tabs.take(2).forEachIndexed { index, tab ->
-                RegularTabItem(
+                ShortNavItem(
                     tab = tab,
                     selected = selectedTab == index,
                     onClick = { onTabClick(index) },
                     badge = null
                 )
             }
-            FilledIconButton(
+            // Кнопка «+» — такая же вкладка-капсула, как и остальные пункты панели.
+            ShortNavItem(
+                tab = KitteeTab(newPostLabel, Icons.Rounded.Add),
+                selected = true,
                 onClick = onNewPost,
-                modifier = Modifier.size(56.dp)
-            ) {
-                Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Rounded.Add,
-                    contentDescription = newPostLabel,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+                badge = null
+            )
             tabs.drop(2).forEachIndexed { offset, tab ->
                 val index = offset + 2
-                RegularTabItem(
+                ShortNavItem(
                     tab = tab,
                     selected = selectedTab == index,
                     onClick = { onTabClick(index) },
@@ -150,33 +136,26 @@ fun KitteeBottomBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RowScope.RegularTabItem(
+private fun ShortNavItem(
     tab: KitteeTab,
     selected: Boolean,
     onClick: () -> Unit,
     badge: String?
 ) {
-    Box(
-        modifier = Modifier.weight(1f),
-        contentAlignment = Alignment.Center
-    ) {
-        ShortNavigationBarItem(
-            selected = selected,
-            onClick = onClick,
-            icon = { TabIcon(tab = tab, badge = badge) },
-            label = {
-                Text(
-                    text = tab.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
+    ShortNavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        icon = { TabIcon(tab = tab, badge = badge) },
+        label = {
+            Text(
+                text = tab.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FloatingTabButton(
     tab: KitteeTab,

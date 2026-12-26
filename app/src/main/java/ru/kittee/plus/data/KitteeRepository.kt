@@ -733,6 +733,12 @@ class KitteeApi(private val repo: KitteeRepository) {
     suspend fun markAllNotificationsRead(): JsonElement =
         repo.request("POST", "/notifications/read-all")
 
+    suspend fun clearNotifications(readOnly: Boolean): JsonElement =
+        repo.request("DELETE", if (readOnly) "/notifications?read=true" else "/notifications")
+
+    suspend fun deleteNotification(id: Long): JsonElement =
+        repo.request("DELETE", "/notifications/$id")
+
     suspend fun mcpTokens(): List<McpTokenDto> {
         val root = repo.request("GET", "/mcp/tokens")
         return repo.parseList(root, "tokens", "items").mapNotNull { el ->

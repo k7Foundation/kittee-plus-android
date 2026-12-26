@@ -6,6 +6,7 @@
 
 package ru.kittee.plus.ui.components
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,13 +15,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.FormatItalic
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.HorizontalRule
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.StrikethroughS
+import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,8 +53,9 @@ import ru.kittee.plus.R
 import ru.kittee.plus.ui.i18n.tr
 
 /**
- * WYSIWYG-редактор постов: поле ввода с Markdown-разметкой, панель форматирования
- * на нативных M3-кнопках с Rounded-иконками и живой предпросмотр результата.
+ * WYSIWYG-редактор постов: поле ввода с Markdown-разметкой, полная панель
+ * форматирования на нативных M3-кнопках с Rounded-иконками и живого
+ * предпросмотра (включая таблицы, списки, цитаты и блоки кода).
  *
  * Введённый текст хранится как Markdown и отправляется на сервер в поле `body`;
  * сервер сам рендерит его в безопасный `body_html`.
@@ -85,51 +95,78 @@ fun WysiwygEditor(
     Column(modifier = modifier.fillMaxWidth()) {
         if (markdownEnabled) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FormatButton(
                     icon = Icons.Rounded.FormatBold,
                     description = tr(R.string.wysiwyg_bold),
-                    onClick = {
-                        applyEdit { toggleWrap(it, "**", "**", placeholderText) }
-                    }
+                    onClick = { applyEdit { toggleWrap(it, "**", "**", placeholderText) } }
                 )
                 FormatButton(
                     icon = Icons.Rounded.FormatItalic,
                     description = tr(R.string.wysiwyg_italic),
-                    onClick = {
-                        applyEdit { toggleWrap(it, "*", "*", placeholderText) }
-                    }
+                    onClick = { applyEdit { toggleWrap(it, "*", "*", placeholderText) } }
+                )
+                FormatButton(
+                    icon = Icons.Rounded.StrikethroughS,
+                    description = tr(R.string.wysiwyg_strikethrough),
+                    onClick = { applyEdit { toggleWrap(it, "~~", "~~", placeholderText) } }
                 )
                 FormatButton(
                     icon = Icons.Rounded.Code,
                     description = tr(R.string.wysiwyg_code),
+                    onClick = { applyEdit { toggleWrap(it, "`", "`", placeholderText) } }
+                )
+                FormatButton(
+                    icon = Icons.Rounded.Terminal,
+                    description = tr(R.string.wysiwyg_code_block),
                     onClick = {
-                        applyEdit { toggleWrap(it, "`", "`", placeholderText) }
+                        applyEdit { toggleWrap(it, "```\n", "\n```", placeholderText, block = true) }
                     }
                 )
                 FormatButton(
-                    icon = Icons.Rounded.Link,
-                    description = tr(R.string.wysiwyg_link),
-                    onClick = {
-                        applyEdit { insertLink(it, placeholderText) }
-                    }
+                    icon = Icons.Rounded.Title,
+                    description = tr(R.string.wysiwyg_heading),
+                    onClick = { applyEdit { cycleHeading(it) } }
                 )
                 FormatButton(
                     icon = Icons.Rounded.FormatQuote,
                     description = tr(R.string.wysiwyg_quote),
-                    onClick = {
-                        applyEdit { prefixCurrentLine(it, "> ") }
-                    }
+                    onClick = { applyEdit { prefixCurrentLine(it, "> ") } }
                 )
                 FormatButton(
                     icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
                     description = tr(R.string.wysiwyg_list),
-                    onClick = {
-                        applyEdit { prefixCurrentLine(it, "- ") }
-                    }
+                    onClick = { applyEdit { prefixCurrentLine(it, "- ") } }
+                )
+                FormatButton(
+                    icon = Icons.Rounded.FormatListNumbered,
+                    description = tr(R.string.wysiwyg_numbered_list),
+                    onClick = { applyEdit { prefixCurrentLine(it, "1. ") } }
+                )
+                FormatButton(
+                    icon = Icons.Rounded.Checklist,
+                    description = tr(R.string.wysiwyg_checklist),
+                    onClick = { applyEdit { prefixCurrentLine(it, "- [ ] ") } }
+                )
+                FormatButton(
+                    icon = Icons.Rounded.Link,
+                    description = tr(R.string.wysiwyg_link),
+                    onClick = { applyEdit { insertLink(it, placeholderText) } }
+                )
+                FormatButton(
+                    icon = Icons.Rounded.TableChart,
+                    description = tr(R.string.wysiwyg_table),
+                    onClick = { applyEdit { insertTable(it) } }
+                )
+                FormatButton(
+                    icon = Icons.Rounded.HorizontalRule,
+                    description = tr(R.string.wysiwyg_divider),
+                    onClick = { applyEdit { insertBlock(it, "\n---\n") } }
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -204,7 +241,8 @@ private fun toggleWrap(
     value: TextFieldValue,
     prefix: String,
     suffix: String,
-    placeholder: String
+    placeholder: String,
+    block: Boolean = false
 ): TextFieldValue {
     val text = value.text
     val start = value.selection.min.coerceIn(0, text.length)
@@ -231,8 +269,43 @@ private fun toggleWrap(
     val contentEnd = contentStart + content.length
     return TextFieldValue(
         text = newText,
-        selection = if (hasSelection) TextRange(contentStart, contentEnd) else TextRange(contentEnd)
+        selection = if (hasSelection || block) TextRange(contentStart, contentEnd) else TextRange(contentEnd)
     )
+}
+
+private fun insertAtCursor(
+    value: TextFieldValue,
+    inserted: String,
+    cursorOffset: Int = inserted.length
+): TextFieldValue {
+    val text = value.text
+    val start = value.selection.min.coerceIn(0, text.length)
+    val end = value.selection.max.coerceIn(0, text.length)
+    val newText = text.substring(0, start) + inserted + text.substring(end)
+    return TextFieldValue(
+        text = newText,
+        selection = TextRange((start + cursorOffset).coerceIn(0, newText.length))
+    )
+}
+
+private fun insertBlock(value: TextFieldValue, block: String): TextFieldValue {
+    val text = value.text
+    val start = value.selection.min.coerceIn(0, text.length)
+    val needsLeadingBreak = start > 0 && text[start - 1] != '\n'
+    val inserted = (if (needsLeadingBreak) "\n" else "") + block.trimStart('\n')
+    return insertAtCursor(value, inserted)
+}
+
+private fun insertTable(value: TextFieldValue): TextFieldValue {
+    val table = "| A | B | C |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n"
+    val text = value.text
+    val start = value.selection.min.coerceIn(0, text.length)
+    val needsLeadingBreak = start > 0 && text[start - 1] != '\n'
+    val needsTrailingBreak = start < text.length && text[start] != '\n'
+    val inserted = (if (needsLeadingBreak) "\n" else "") + table + (if (needsTrailingBreak) "\n" else "")
+    // Ставим курсор в первую ячейку заголовка, чтобы сразу можно было печатать.
+    val cursorOffset = (if (needsLeadingBreak) 1 else 0) + 2
+    return insertAtCursor(value, inserted, cursorOffset)
 }
 
 private fun insertLink(value: TextFieldValue, placeholder: String): TextFieldValue {
@@ -261,5 +334,25 @@ private fun prefixCurrentLine(value: TextFieldValue, prefix: String): TextFieldV
     }
     val delta = if (alreadyPrefixed) -prefix.length else prefix.length
     val newCursor = (cursor + delta).coerceIn(0, newText.length)
+    return TextFieldValue(text = newText, selection = TextRange(newCursor))
+}
+
+private fun cycleHeading(value: TextFieldValue): TextFieldValue {
+    val text = value.text
+    val cursor = value.selection.min.coerceIn(0, text.length)
+    val lineStart = text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
+    val lineEnd = text.indexOf('\n', cursor).let { if (it < 0) text.length else it }
+    val line = text.substring(lineStart, lineEnd)
+    val match = Regex("""^(#{1,6})\s+""").find(line)
+    val currentLevel = match?.groupValues?.getOrNull(1)?.length ?: 0
+    val nextLevel = when {
+        currentLevel == 0 -> 2
+        currentLevel < 4 -> currentLevel + 1
+        else -> 0
+    }
+    val content = if (match != null) line.removeRange(0, match.value.length) else line
+    val newLine = if (nextLevel == 0) content else "#".repeat(nextLevel) + " " + content
+    val newText = text.substring(0, lineStart) + newLine + text.substring(lineEnd)
+    val newCursor = (cursor + newLine.length - line.length).coerceIn(0, newText.length)
     return TextFieldValue(text = newText, selection = TextRange(newCursor))
 }

@@ -4,6 +4,16 @@
     <string name="notif_connected">Online · unread: %1$d</string>
     <string name="notif_connecting">Connecting…</string>
     <string name="notif_mark_all">Mark all read</string>
+    <string name="notif_clear_action">Clear notifications</string>
+    <string name="notif_clear_title">Clear notifications?</string>
+    <string name="notif_clear_body">Choose what to delete. This action cannot be undone.</string>
+    <string name="notif_clear_all">All notifications</string>
+    <string name="notif_clear_all_desc">Delete the entire notification history</string>
+    <string name="notif_clear_read">Read only</string>
+    <string name="notif_clear_read_desc">Keep unread notifications</string>
+    <string name="notif_clear_confirm">Clear</string>
+    <string name="notif_delete_one">Delete notification</string>
+    <string name="client_command_unsupported">Unsupported</string>
     <string name="notif_refresh">Refresh notifications</string>
     <string name="notif_loading">Loading notifications…</string>
     <string name="notif_empty_title">No notifications</string>

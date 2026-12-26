@@ -30,7 +30,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -48,6 +47,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.kittee.plus.AppContainer
 import ru.kittee.plus.BuildConfig
@@ -289,26 +289,40 @@ private fun MainTabs(
     val notifications by notificationsViewModel.state.collectAsStateWithLifecycle()
     val mainCtx = LocalContext.current
     var handledCommandIds by remember { mutableStateOf(setOf<Long>()) }
-    var startupUpdateChecked by remember { mutableStateOf(false) }
     var startupUpdateRelease by remember { mutableStateOf<AppRelease?>(null) }
     var startupUpdateError by remember { mutableStateOf<String?>(null) }
     var showStartupUpdateDialog by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var lastNotifiedReleaseTag by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { notificationsViewModel.ensureLoaded() }
 
-    // Автопроверка обновлений при запуске приложения (BuildConfig.RELEASE_TAG vs последний релиз GitHub).
-    LaunchedEffect(Unit, state.me) {
-        if (state.me == null || startupUpdateChecked) return@LaunchedEffect
-        startupUpdateChecked = true
-        scope.launch {
+    // Постоянная фоновая проверка обновлений: при запуске показываем результат,
+    // далее проверяем каждые 15 минут и повторно показываем диалог только для
+    // нового релиза. BuildConfig.RELEASE_TAG сравнивается с самым свежим
+    // релизом GitHub (включая pre-release) по published_at.
+    LaunchedEffect(state.me?.id, state.activeInstanceId) {
+        if (state.me == null) return@LaunchedEffect
+        var firstCheck = true
+        while (true) {
             try {
-                startupUpdateRelease = container.api.latestRelease()
+                val release = container.api.latestRelease()
+                startupUpdateRelease = release
+                startupUpdateError = null
+                val installedTag = BuildConfig.RELEASE_TAG
+                val hasUpdate = release != null && installedTag != "dev" && release.tag != installedTag
+                if (firstCheck || (hasUpdate && release != null && release.tag != lastNotifiedReleaseTag)) {
+                    if (hasUpdate && release != null) lastNotifiedReleaseTag = release.tag
+                    showStartupUpdateDialog = true
+                }
             } catch (e: Exception) {
-                startupUpdateError = e.userMessage()
+                if (firstCheck) {
+                    startupUpdateError = e.userMessage()
+                    showStartupUpdateDialog = true
+                }
             } finally {
-                showStartupUpdateDialog = true
+                firstCheck = false
             }
+            delay(15 * 60 * 1000L)
         }
     }
 
@@ -447,6 +461,7 @@ private fun MainTabs(
                 )
                 1 -> ChatsScreen(
                     viewModel = chatsViewModel,
+                    currentUserId = state.me?.id,
                     onOpenChat = onOpenChat
                 )
                 2 -> NotificationsScreen(viewModel = notificationsViewModel)

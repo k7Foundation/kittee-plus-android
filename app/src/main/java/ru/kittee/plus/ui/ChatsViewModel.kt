@@ -9,6 +9,9 @@ package ru.kittee.plus.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +23,7 @@ import ru.kittee.plus.data.ChatDto
 import ru.kittee.plus.data.KitteeApi
 import ru.kittee.plus.data.KitteeRepository
 import ru.kittee.plus.data.MessageDto
+import ru.kittee.plus.data.UserDto
 import ru.kittee.plus.data.userMessage
 import ru.kittee.plus.ui.i18n.AppLocale
 
@@ -40,6 +44,15 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
     private val api = KitteeApi(repo)
     private val _state = MutableStateFlow(ChatsUiState())
     val state: StateFlow<ChatsUiState> = _state.asStateFlow()
+    private var currentUserId: Long? = null
+
+    fun setCurrentUserId(id: Long?) {
+        if (currentUserId == id) return
+        currentUserId = id
+        // Собеседник в личном чате вычисляется по отправителям сообщений.
+        // Когда ID текущего пользователя становится известен, перечитываем чаты.
+        if (id != null && _state.value.loadedOnce && !_state.value.loading) loadChats()
+    }
 
     fun ensureLoaded() {
         if (!_state.value.loadedOnce && !_state.value.loading) loadChats()
@@ -49,12 +62,64 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             try {
-                val chats = api.chats()
+                val chats = enrichChats(api.chats())
                 _state.update { it.copy(chats = chats, loading = false, loadedOnce = true, error = null) }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, loadedOnce = true, error = e.userMessage()) }
             }
         }
+    }
+
+    /**
+     * Сервер отдаёт список чатов без данных собеседника. Для личных чатов
+     * достаём имя и аватар из последних сообщений, чтобы не показывать
+     * безликое «Пользователь» и букву вместо аватарки.
+     */
+    private suspend fun enrichChats(chats: List<ChatDto>): List<ChatDto> = coroutineScope {
+        chats.map { chat ->
+            if (chat.type.equals("group", ignoreCase = true) ||
+                chat.peer != null || chat.otherUser != null || chat.user != null
+            ) {
+                async { chat }
+            } else {
+                async {
+                    val messages = runCatching { api.messages(chat.id) }.getOrNull().orEmpty()
+                    val peer = peerFromMessages(messages)
+                    if (peer != null) chat.copy(peer = peer) else chat
+                }
+            }
+        }.awaitAll()
+    }
+
+    private fun peerFromMessages(messages: List<MessageDto>): UserDto? {
+        val peerMessage = messages.lastOrNull { message ->
+            val senderId = message.senderIdValue()
+            senderId != null && senderId != currentUserId
+        } ?: return null
+        val sender = peerMessage.sender ?: peerMessage.user
+        val login = sender?.login?.takeIf { it.isNotBlank() }
+            ?: peerMessage.login?.takeIf { it.isNotBlank() }
+            ?: sender?.username?.takeIf { it.isNotBlank() }
+        val displayName = sender?.displayName?.takeIf { it.isNotBlank() }
+            ?: peerMessage.displayName?.takeIf { it.isNotBlank() }
+        val displayUsername = sender?.displayUsername?.takeIf { it.isNotBlank() }
+            ?: peerMessage.displayUsername?.takeIf { it.isNotBlank() }
+        val avatarUrl = sender?.avatarUrl?.takeIf { it.isNotBlank() }
+            ?: peerMessage.avatarUrl?.takeIf { it.isNotBlank() }
+        if (login == null && displayName == null && displayUsername == null && avatarUrl == null &&
+            peerMessage.senderIdValue() == null
+        ) {
+            return null
+        }
+        return UserDto(
+            id = peerMessage.senderIdValue(),
+            login = login,
+            username = login,
+            displayName = displayName,
+            displayUsername = displayUsername,
+            avatarUrl = avatarUrl,
+            badges = sender?.badges ?: peerMessage.badges
+        )
     }
 
     fun openChat(chat: ChatDto) {
@@ -72,7 +137,26 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
             try {
                 val messages = api.messages(chatId)
                 if (_state.value.activeChat?.id == chatId) {
-                    _state.update { it.copy(messages = messages, messagesLoading = false, messagesError = null) }
+                    val active = _state.value.activeChat
+                    val peer = if (active != null && !active.type.equals("group", ignoreCase = true) &&
+                        active.peer == null && active.otherUser == null
+                    ) {
+                        peerFromMessages(messages)
+                    } else null
+                    val enriched = if (active != null && peer != null) active.copy(peer = peer) else active
+                    _state.update { current ->
+                        current.copy(
+                            activeChat = enriched,
+                            messages = messages,
+                            messagesLoading = false,
+                            messagesError = null,
+                            chats = if (peer != null) {
+                                current.chats.map { chat ->
+                                    if (chat.id == chatId) chat.copy(peer = peer) else chat
+                                }
+                            } else current.chats
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 if (_state.value.activeChat?.id == chatId) {

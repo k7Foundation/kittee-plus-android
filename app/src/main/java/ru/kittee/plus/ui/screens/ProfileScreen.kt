@@ -64,7 +64,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -268,217 +271,26 @@ fun ProfileScreen(
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "@$login",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showSheet = true }) {
-                        Surface(
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            contentColor = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Settings,
-                                    contentDescription = tr(R.string.profile_menu_open),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        KitteePullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = {
-                if (ownProfile != null) refreshing = true else loadingProfile = true
-                reloadKey++
-                app.refreshMe()
-            },
-            modifier = Modifier.fillMaxSize().padding(innerPadding)
-        ) {
-            LazyProfileColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)
-            ) {
-                item {
-                    Card(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = handleLabTap
-                                )
-                        ) {
-                            ProfileHeader(
-                                name = displayName,
-                                avatarUrl = user.avatarUrl ?: me.avatarUrl,
-                                bannerUrl = user.bannerImageUrl()
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
-                                    .padding(bottom = 16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        displayName,
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    if (badgeUrls.isNotEmpty()) {
-                                        Spacer(Modifier.width(8.dp))
-                                        KitteeBadges(badgeUrls = badgeUrls, size = 26.dp)
-                                    }
-                                }
-                                Text(
-                                    "@$login" + (me.id?.let { " · ID $it" }.orEmpty()),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                                if (registeredAt.isNotBlank()) {
-                                    Text(
-                                        tr(R.string.profile_on_kittee_since, registeredAt),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                                // KV — статус аккаунта, а не бейдж: только текстовая пометка.
-                                if (migratedFromKv) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        tr(R.string.profile_migrated),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                                val chips = buildList {
-                                    if (isAdmin) add(tr(R.string.profile_role_admin))
-                                    if (isBot) add(tr(R.string.profile_role_bot) + (botKind?.let { " · $it" } ?: ""))
-                                }
-                                if (chips.isNotEmpty()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-                                    ) {
-                                        chips.take(2).forEach { chip ->
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                                            ) {
-                                                Text(
-                                                    chip,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.height(16.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly
-                                ) {
-                                    ProfileStat(
-                                        label = tr(R.string.profile_posts),
-                                        value = postCount,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    ProfileStat(
-                                        label = tr(R.string.profile_followers),
-                                        value = subscriberCount,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { sheetMode = SubscriptionListMode.SUBSCRIBERS }
-                                    )
-                                    ProfileStat(
-                                        label = tr(R.string.profile_following),
-                                        value = subscriptionCount,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { sheetMode = SubscriptionListMode.SUBSCRIPTIONS }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                val error = loadError
-                if (!error.isNullOrBlank()) {
-                    item {
-                        InfoBanner(
-                            text = error,
-                            isError = true,
-                            onClick = { reloadKey++ },
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-
-                when {
-                    loadingProfile && ownProfile == null -> item {
-                        KitteeLoading(tr(R.string.profile_loading))
-                    }
-                    posts.isEmpty() -> item {
-                        KitteeEmpty(
-                            title = tr(R.string.profile_no_posts_title),
-                            subtitle = tr(R.string.profile_no_posts_subtitle, login)
-                        )
-                    }
-                    else -> items(posts, key = { it.id }) { post ->
-                        PostCardWithLocalLike(
-                            api = api,
-                            post = post,
-                            currentUserId = me.id,
-                            onOpenPost = onOpenPost,
-                            onDelete = { pendingDelete = post }
-                        )
-                    }
-                }
-            }
-        }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    LaunchedEffect(showSheet) {
+        if (showSheet) drawerState.open() else drawerState.close()
+    }
+    LaunchedEffect(drawerState.currentValue) {
+        if (drawerState.currentValue == DrawerValue.Closed) showSheet = false
     }
 
-    if (showSheet) {
-        ModalBottomSheet(onDismissRequest = { showSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp)
-            ) {
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = showSheet,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 28.dp)
+                ) {
                 Text(tr(R.string.profile_sheet_title), style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -764,8 +576,211 @@ fun ProfileScreen(
                         )
                     }
                 }
+                }
             }
         }
+    ) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "@$login",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showSheet = true }) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Settings,
+                                    contentDescription = tr(R.string.profile_menu_open),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        KitteePullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                if (ownProfile != null) refreshing = true else loadingProfile = true
+                reloadKey++
+                app.refreshMe()
+            },
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
+        ) {
+            LazyProfileColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)
+            ) {
+                item {
+                    Card(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = handleLabTap
+                                )
+                        ) {
+                            ProfileHeader(
+                                name = displayName,
+                                avatarUrl = user.avatarUrl ?: me.avatarUrl,
+                                bannerUrl = user.bannerImageUrl()
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp)
+                                    .padding(bottom = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        displayName,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    if (badgeUrls.isNotEmpty()) {
+                                        Spacer(Modifier.width(8.dp))
+                                        KitteeBadges(badgeUrls = badgeUrls, size = 26.dp)
+                                    }
+                                }
+                                Text(
+                                    "@$login" + (me.id?.let { " · ID $it" }.orEmpty()),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                if (registeredAt.isNotBlank()) {
+                                    Text(
+                                        tr(R.string.profile_on_kittee_since, registeredAt),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                                // KV — статус аккаунта, а не бейдж: только текстовая пометка.
+                                if (migratedFromKv) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        tr(R.string.profile_migrated),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                                val chips = buildList {
+                                    if (isAdmin) add(tr(R.string.profile_role_admin))
+                                    if (isBot) add(tr(R.string.profile_role_bot) + (botKind?.let { " · $it" } ?: ""))
+                                }
+                                if (chips.isNotEmpty()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                                    ) {
+                                        chips.take(2).forEach { chip ->
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                            ) {
+                                                Text(
+                                                    chip,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    ProfileStat(
+                                        label = tr(R.string.profile_posts),
+                                        value = postCount,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ProfileStat(
+                                        label = tr(R.string.profile_followers),
+                                        value = subscriberCount,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { sheetMode = SubscriptionListMode.SUBSCRIBERS }
+                                    )
+                                    ProfileStat(
+                                        label = tr(R.string.profile_following),
+                                        value = subscriptionCount,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { sheetMode = SubscriptionListMode.SUBSCRIPTIONS }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val error = loadError
+                if (!error.isNullOrBlank()) {
+                    item {
+                        InfoBanner(
+                            text = error,
+                            isError = true,
+                            onClick = { reloadKey++ },
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
+                when {
+                    loadingProfile && ownProfile == null -> item {
+                        KitteeLoading(tr(R.string.profile_loading))
+                    }
+                    posts.isEmpty() -> item {
+                        KitteeEmpty(
+                            title = tr(R.string.profile_no_posts_title),
+                            subtitle = tr(R.string.profile_no_posts_subtitle, login)
+                        )
+                    }
+                    else -> items(posts, key = { it.id }) { post ->
+                        PostCardWithLocalLike(
+                            api = api,
+                            post = post,
+                            currentUserId = me.id,
+                            onOpenPost = onOpenPost,
+                            onDelete = { pendingDelete = post }
+                        )
+                    }
+                }
+            }
+        }
+    }
     }
 
     if (showLanguage) {

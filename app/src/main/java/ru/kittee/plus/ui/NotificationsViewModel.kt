@@ -17,6 +17,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -32,7 +36,9 @@ data class NotificationsUiState(
     val loading: Boolean = false,
     val error: String? = null,
     val loadedOnce: Boolean = false,
-    val connected: Boolean = false
+    val connected: Boolean = false,
+    val clearing: Boolean = false,
+    val clearError: String? = null
 )
 
 class NotificationsViewModel(private val repo: KitteeRepository) : ViewModel() {
@@ -56,10 +62,9 @@ class NotificationsViewModel(private val repo: KitteeRepository) : ViewModel() {
             try {
                 val page = api.notifications()
                 _state.update { current ->
-                    val merged = (current.notifications + page.notifications).distinctBy { it.id }
-                        .sortedByDescending { it.createdAt ?: "" }
                     current.copy(
-                        notifications = merged,
+                        notifications = page.notifications.distinctBy { it.id }
+                            .sortedByDescending { it.createdAt ?: "" },
                         unread = page.unread,
                         loading = false,
                         error = null,
@@ -80,8 +85,7 @@ class NotificationsViewModel(private val repo: KitteeRepository) : ViewModel() {
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                val notification = parseNotification(text) ?: return
-                viewModelScope.launch { onIncoming(notification) }
+                viewModelScope.launch { handleSocketMessage(text) }
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
@@ -99,30 +103,103 @@ class NotificationsViewModel(private val repo: KitteeRepository) : ViewModel() {
         }
     }
 
+    private fun handleSocketMessage(text: String) {
+        val root = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return
+        when (root.stringValue("type")) {
+            "notifications_cleared" -> {
+                val readOnly = root["read_only"]?.let { (it as? JsonPrimitive)?.booleanOrNull } ?: false
+                applyClearedLocally(readOnly)
+                return
+            }
+            "notification_deleted" -> {
+                val id = root["id"]?.let { (it as? JsonPrimitive)?.longOrNull } ?: return
+                applyDeletedLocally(id)
+                return
+            }
+        }
+        val target = (root["notification"] as? JsonObject)
+            ?: (root["data"] as? JsonObject)
+            ?: root
+        // Служебные события без id игнорируем.
+        if (target["id"] == null) return
+        val notification = runCatching {
+            json.decodeFromJsonElement(NotificationDto.serializer(), target)
+        }.getOrNull() ?: return
+        onIncoming(notification)
+    }
+
+    private fun JsonObject.stringValue(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull
+
     private fun onIncoming(notification: NotificationDto) {
         _state.update { current ->
             if (current.notifications.any { it.id == notification.id }) {
                 current
             } else {
                 current.copy(
-                    notifications = listOf(notification) + current.notifications,
+                    notifications = (listOf(notification) + current.notifications).distinctBy { it.id },
                     unread = if (notification.isRead) current.unread else current.unread + 1
                 )
             }
         }
     }
 
-    private fun parseNotification(text: String): NotificationDto? {
-        return runCatching {
-            val root = json.parseToJsonElement(text)
-            val obj = root as? JsonObject ?: return null
-            val target = (obj["notification"] as? JsonObject)
-                ?: (obj["data"] as? JsonObject)
-                ?: obj
-            // Служебные события без id игнорируем.
-            if (target["id"] == null) return null
-            json.decodeFromJsonElement(NotificationDto.serializer(), target)
-        }.getOrNull()
+    private fun applyClearedLocally(readOnly: Boolean) {
+        _state.update { current ->
+            if (readOnly) {
+                current.copy(
+                    notifications = current.notifications.filterNot { it.isRead },
+                    clearError = null
+                )
+            } else {
+                current.copy(
+                    notifications = emptyList(),
+                    unread = 0,
+                    clearError = null
+                )
+            }
+        }
+    }
+
+    private fun applyDeletedLocally(id: Long) {
+        _state.update { current ->
+            val target = current.notifications.firstOrNull { it.id == id } ?: return@update current
+            current.copy(
+                notifications = current.notifications.filterNot { it.id == id },
+                unread = if (target.isRead) current.unread else (current.unread - 1).coerceAtLeast(0),
+                clearError = null
+            )
+        }
+    }
+
+    /** Очистка уведомлений: все или только прочитанные. Локальный список меняем только после успеха. */
+    fun clearNotifications(readOnly: Boolean) {
+        if (_state.value.clearing) return
+        viewModelScope.launch {
+            _state.update { it.copy(clearing = true, clearError = null) }
+            try {
+                api.clearNotifications(readOnly)
+                applyClearedLocally(readOnly)
+                _state.update { it.copy(clearing = false) }
+            } catch (e: Exception) {
+                _state.update { it.copy(clearing = false, clearError = e.userMessage()) }
+            }
+        }
+    }
+
+    /** Удалить одно уведомление; при ошибке список остаётся прежним. */
+    fun deleteNotification(id: Long) {
+        if (_state.value.clearing) return
+        viewModelScope.launch {
+            _state.update { it.copy(clearing = true, clearError = null) }
+            try {
+                api.deleteNotification(id)
+                applyDeletedLocally(id)
+                _state.update { it.copy(clearing = false) }
+            } catch (e: Exception) {
+                _state.update { it.copy(clearing = false, clearError = e.userMessage()) }
+            }
+        }
     }
 
     private fun handleDisconnect() {

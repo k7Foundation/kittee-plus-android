@@ -1321,8 +1321,10 @@ private fun AdminMetric(icon: ImageVector, value: String) {
 /** Включение Markdown в админском композере при вводе типичного синтаксиса. */
 private fun looksLikeMarkdown(text: String): Boolean =
     text.contains("**") ||
+        text.contains("~~") ||
         text.contains("`") ||
-        Regex("""(?m)^(#{1,6}\s|>\s|[-*]\s)""").containsMatchIn(text) ||
+        Regex("""(?m)^(#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s)""").containsMatchIn(text) ||
+        Regex("""(?m)^\|.*\|.*\n\|?\s*:?-{2,}:?\s*\|""").containsMatchIn(text) ||
         Regex("""\[[^\]]+]\([^)]+\)""").containsMatchIn(text) ||
         Regex("""(?<!\*)\*[^*\n]+\*(?!\*)""").containsMatchIn(text) ||
         Regex("""_[^_\n]+_""").containsMatchIn(text)

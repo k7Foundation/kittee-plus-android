@@ -4,6 +4,16 @@
     <string name="notif_connected">На связи · непрочитано: %1$d</string>
     <string name="notif_connecting">Подключение…</string>
     <string name="notif_mark_all">Прочитать все</string>
+    <string name="notif_clear_action">Очистить уведомления</string>
+    <string name="notif_clear_title">Очистить уведомления?</string>
+    <string name="notif_clear_body">Выберите, что удалить. Это действие нельзя отменить.</string>
+    <string name="notif_clear_all">Все уведомления</string>
+    <string name="notif_clear_all_desc">Удалить всю историю уведомлений</string>
+    <string name="notif_clear_read">Только прочитанные</string>
+    <string name="notif_clear_read_desc">Непрочитанные уведомления останутся</string>
+    <string name="notif_clear_confirm">Очистить</string>
+    <string name="notif_delete_one">Удалить уведомление</string>
+    <string name="client_command_unsupported">Не поддерживаемая</string>
     <string name="notif_refresh">Обновить уведомления</string>
     <string name="notif_loading">Загружаем уведомления…</string>
     <string name="notif_empty_title">Уведомлений нет</string>

@@ -93,12 +93,14 @@ import ru.kittee.plus.ui.i18n.tr
 @Composable
 fun ChatsScreen(
     viewModel: ChatsViewModel,
+    currentUserId: Long?,
     onOpenChat: (ChatDto) -> Unit
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showNewChat by remember { mutableStateOf(false) }
 
+    LaunchedEffect(currentUserId) { viewModel.setCurrentUserId(currentUserId) }
     LaunchedEffect(Unit) { viewModel.ensureLoaded() }
 
     Scaffold(
@@ -316,11 +318,13 @@ fun ChatRoomScreen(
     onBack: () -> Unit
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
+    val activeChat = ui.activeChat?.takeIf { it.id == chat.id } ?: chat
     var text by remember { mutableStateOf("") }
     var reportTarget by remember { mutableStateOf<ReportTarget?>(null) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(chat.id) { viewModel.openChat(chat) }
+    LaunchedEffect(currentUserId) { viewModel.setCurrentUserId(currentUserId) }
+    LaunchedEffect(chat.id) { viewModel.openChat(activeChat) }
     DisposableEffect(chat.id) {
         onDispose { viewModel.closeChat() }
     }
@@ -336,13 +340,13 @@ fun ChatRoomScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         InitialAvatar(
-                            name = chat.titleValue(),
-                            avatarUrl = chat.avatarUrlValue(),
+                            name = activeChat.titleValue(),
+                            avatarUrl = activeChat.avatarUrlValue(),
                             size = 36.dp
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            chat.titleValue(),
+                            activeChat.titleValue(),
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

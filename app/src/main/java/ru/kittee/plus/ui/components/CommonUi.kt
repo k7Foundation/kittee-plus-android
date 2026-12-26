@@ -66,6 +66,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -529,22 +531,48 @@ fun PostCard(
                 }
             }
 
+            val cleanMarkdown = post.body.takeIf { it.isNotBlank() }?.let { stripClientUpdateShortcode(it) }
             val bodyHtml = post.bodyHtml?.takeIf { it.isNotBlank() }?.let { stripClientUpdateButton(it) }
-            if (bodyHtml != null) {
+            if (post.markdownEnabled && !cleanMarkdown.isNullOrBlank()) {
+                Spacer(Modifier.height(12.dp))
+                MarkdownText(markdown = cleanMarkdown)
+            } else if (bodyHtml != null) {
                 Spacer(Modifier.height(12.dp))
                 PostBodyHtml(html = bodyHtml)
-            } else if (post.body.isNotBlank()) {
+            } else if (!cleanMarkdown.isNullOrBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    post.body,
+                    cleanMarkdown,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            clientUpdate?.let { update ->
-                Spacer(Modifier.height(12.dp))
-                ClientUpdatePostButton(update = update)
+            val commands = post.clientCommands.orEmpty()
+            if (commands.isNotEmpty()) {
+                var shownUpdate = false
+                commands.forEach { command ->
+                    if (command.supported && command.command.equals("Client/Update", ignoreCase = true)) {
+                        if (!shownUpdate) {
+                            shownUpdate = true
+                            clientUpdate?.let { update ->
+                                Spacer(Modifier.height(12.dp))
+                                ClientUpdatePostButton(update = update)
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.height(12.dp))
+                        UnsupportedClientCommandButton(
+                            command = command.command,
+                            shortcode = command.shortcode
+                        )
+                    }
+                }
+            } else {
+                clientUpdate?.let { update ->
+                    Spacer(Modifier.height(12.dp))
+                    ClientUpdatePostButton(update = update)
+                }
             }
 
             if (images.isNotEmpty()) {
@@ -668,6 +696,41 @@ private fun stripClientUpdateButton(html: String): String {
     return Regex("""(?s)<button\b[^>]*\bclass="client-update-button"[^>]*>.*?</button>""").replace(html, "")
 }
 
+/** Убирает служебные @#@-шорткоды команд из Markdown-текста поста (кнопки рендерятся отдельно). */
+private fun stripClientUpdateShortcode(markdown: String): String =
+    Regex("""(?:@)?#@[^\s]+""").replace(markdown, "").trim()
+
+/**
+ * Заглушка для команды, которую рендерер/клиент не умеет обрабатывать:
+ * серая неактивная кнопка «Не поддерживаемая». Никаких действий не выполняет.
+ */
+@Composable
+private fun UnsupportedClientCommandButton(command: String, shortcode: String?) {
+    val description = tr(R.string.client_command_unsupported)
+    Button(
+        onClick = {},
+        enabled = false,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .semantics {
+                contentDescription = buildString {
+                    append(description)
+                    append(": data-command=").append(command)
+                    append("; data-unsupported=true")
+                    append("; data-handled-by=custom-or-official")
+                    if (!shortcode.isNullOrBlank()) append("; data-shortcode=").append(shortcode)
+                }
+            }
+    ) {
+        Text(
+            text = description,
+            style = MaterialTheme.typography.labelLarge
+        )
+    }
+}
+
 /** Кнопка обновления клиента в посте: при нажатии открывает ссылку на скачивание.
  * URL открывается только по явному действию пользователя, автооткрытия нет. */
 @Composable
@@ -731,131 +794,5 @@ fun ProfileStat(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-    }
-}
-
-/** Мини-рендер Markdown-документов из /api/v1/legal. */
-@Composable
-fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        for (line in markdown.lines()) {
-            val trimmed = line.trim()
-            when {
-                trimmed.isEmpty() -> Spacer(Modifier.height(8.dp))
-                trimmed.startsWith("# ") -> {
-                    Text(
-                        inlineMarkdown(trimmed.removePrefix("# ")),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 10.dp)
-                    )
-                }
-                trimmed.startsWith("## ") -> {
-                    Text(
-                        inlineMarkdown(trimmed.removePrefix("## ")),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)
-                    )
-                }
-                trimmed.startsWith("### ") -> {
-                    Text(
-                        inlineMarkdown(trimmed.removePrefix("### ")),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
-                    )
-                }
-                trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
-                    Row(modifier = Modifier.padding(vertical = 3.dp)) {
-                        Text("•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text(inlineMarkdown(trimmed.drop(2)), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                trimmed.startsWith("> ") -> {
-                    Row(
-                        modifier = Modifier
-                            .padding(vertical = 4.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(10.dp)
-                    ) {
-                        Text(inlineMarkdown(trimmed.removePrefix("> ")), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                else -> {
-                    Text(
-                        inlineMarkdown(trimmed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(vertical = 3.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun inlineMarkdown(text: String): AnnotatedString = buildAnnotatedString {
-    var index = 0
-    while (index < text.length) {
-        when {
-            text.startsWith("**", index) -> {
-                val end = text.indexOf("**", index + 2)
-                if (end > index) {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        append(text.substring(index + 2, end))
-                    }
-                    index = end + 2
-                } else {
-                    append("**")
-                    index += 2
-                }
-            }
-            text[index] == '`' -> {
-                val end = text.indexOf('`', index + 1)
-                if (end > index) {
-                    withStyle(
-                        SpanStyle(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                            background = Color.Unspecified
-                        )
-                    ) { append(text.substring(index + 1, end)) }
-                    index = end + 1
-                } else {
-                    append(text[index])
-                    index++
-                }
-            }
-            (text[index] == '_' || text[index] == '*') &&
-                index + 1 < text.length && !text[index + 1].isWhitespace() -> {
-                val marker = text[index]
-                val end = text.indexOf(marker, index + 1)
-                if (end > index) {
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-                        append(text.substring(index + 1, end))
-                    }
-                    index = end + 1
-                } else {
-                    append(text[index])
-                    index++
-                }
-            }
-            text[index] == '[' -> {
-                val closeBracket = text.indexOf(']', index + 1)
-                val openParen = if (closeBracket > index) text.indexOf('(', closeBracket + 1) else -1
-                val closeParen = if (openParen > closeBracket) text.indexOf(')', openParen + 1) else -1
-                if (closeBracket > index && openParen == closeBracket + 1 && closeParen > openParen) {
-                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
-                        append(text.substring(index + 1, closeBracket))
-                    }
-                    index = closeParen + 1
-                } else {
-                    append(text[index])
-                    index++
-                }
-            }
-            else -> {
-                append(text[index])
-                index++
-            }
-        }
     }
 }

@@ -26,6 +26,13 @@
     <string name="wysiwyg_preview_title">Preview</string>
     <string name="wysiwyg_empty_preview">Nothing to preview yet</string>
     <string name="wysiwyg_placeholder_text">text</string>
+    <string name="wysiwyg_strikethrough">Strikethrough</string>
+    <string name="wysiwyg_code_block">Code block</string>
+    <string name="wysiwyg_heading">Heading</string>
+    <string name="wysiwyg_numbered_list">Numbered list</string>
+    <string name="wysiwyg_checklist">Checklist</string>
+    <string name="wysiwyg_table">Table</string>
+    <string name="wysiwyg_divider">Divider</string>
     <string name="comments_title">Comments</string>
     <string name="comments_hint">Your comment…</string>
     <string name="comments_send">Send comment</string>
