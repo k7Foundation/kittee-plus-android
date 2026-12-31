@@ -9,6 +9,8 @@ package ru.kittee.plus.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -36,6 +38,7 @@ data class ChatsUiState(
     val messages: List<MessageDto> = emptyList(),
     val messagesLoading: Boolean = false,
     val messagesError: String? = null,
+    val draft: String = "",
     val sending: Boolean = false,
     val actionError: String? = null
 )
@@ -45,6 +48,9 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
     private val _state = MutableStateFlow(ChatsUiState())
     val state: StateFlow<ChatsUiState> = _state.asStateFlow()
     private var currentUserId: Long? = null
+    private val drafts = mutableMapOf<Long, String>()
+    private val pendingSends = mutableSetOf<Long>()
+    private var messagesJob: Job? = null
 
     fun setCurrentUserId(id: Long?) {
         if (currentUserId == id) return
@@ -123,7 +129,16 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
     }
 
     fun openChat(chat: ChatDto) {
-        _state.update { it.copy(activeChat = chat, messages = emptyList(), messagesError = null) }
+        _state.update {
+            it.copy(
+                activeChat = chat,
+                messages = emptyList(),
+                messagesError = null,
+                actionError = null,
+                draft = drafts[chat.id].orEmpty(),
+                sending = chat.id in pendingSends
+            )
+        }
         loadMessages(chat.id)
     }
 
@@ -132,7 +147,8 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
     }
 
     private fun loadMessages(chatId: Long) {
-        viewModelScope.launch {
+        messagesJob?.cancel()
+        messagesJob = viewModelScope.launch {
             _state.update { it.copy(messagesLoading = true, messagesError = null) }
             try {
                 val messages = api.messages(chatId)
@@ -158,6 +174,8 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (_state.value.activeChat?.id == chatId) {
                     _state.update { it.copy(messagesLoading = false, messagesError = e.userMessage()) }
@@ -166,22 +184,40 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
         }
     }
 
-    fun sendMessage(body: String, onSent: () -> Unit = {}) {
-        val chat = _state.value.activeChat ?: return
-        if (body.isBlank() || _state.value.sending) return
+    fun editDraft(chatId: Long, text: String) {
+        if (_state.value.activeChat?.id != chatId) return
+        if (text.isEmpty()) drafts.remove(chatId) else drafts[chatId] = text
+        _state.update { it.copy(draft = text, actionError = null) }
+    }
+
+    fun sendMessage(chatId: Long) {
+        if (_state.value.activeChat?.id != chatId) return
+        val draft = drafts[chatId] ?: return
+        if (draft.isBlank() || !pendingSends.add(chatId)) return
+        _state.update { it.copy(sending = true, actionError = null) }
         viewModelScope.launch {
-            _state.update { it.copy(sending = true, actionError = null) }
             try {
-                api.sendMessage(chat.id, body.trim())
-                val messages = api.messages(chat.id)
-                if (_state.value.activeChat?.id == chat.id) {
-                    _state.update { it.copy(messages = messages, sending = false) }
-                }
-                onSent()
-                refreshChatsQuietly()
+                api.sendMessage(chatId, draft.trim())
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.update { it.copy(sending = false, actionError = e.userMessage()) }
+                if (_state.value.activeChat?.id == chatId) {
+                    _state.update { it.copy(actionError = e.userMessage()) }
+                }
+                return@launch
+            } finally {
+                pendingSends.remove(chatId)
+                if (_state.value.activeChat?.id == chatId) {
+                    _state.update { it.copy(sending = false) }
+                }
             }
+
+            if (drafts[chatId] == draft) drafts.remove(chatId)
+            if (_state.value.activeChat?.id == chatId) {
+                _state.update { it.copy(draft = drafts[chatId].orEmpty()) }
+                loadMessages(chatId)
+            }
+            refreshChatsQuietly()
         }
     }
 
@@ -213,12 +249,14 @@ class ChatsViewModel(repo: KitteeRepository) : ViewModel() {
         }
     }
 
-    fun clearActionError() {
-        _state.update { it.copy(actionError = null) }
-    }
-
     fun closeChat() {
-        _state.update { it.copy(activeChat = null, messages = emptyList(), messagesError = null, actionError = null) }
+        messagesJob?.cancel()
+        _state.update {
+            it.copy(
+                activeChat = null, messages = emptyList(), messagesLoading = false,
+                messagesError = null, actionError = null, sending = false, draft = ""
+            )
+        }
     }
 }
 

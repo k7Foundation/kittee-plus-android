@@ -16,6 +16,7 @@
     <string name="chats_refresh_messages">Refresh messages</string>
     <string name="chats_message_hint">Message…</string>
     <string name="chats_send">Send message</string>
+    <string name="chats_refresh_failed">Could not refresh chat history.</string>
     <string name="chats_messages_loading">Loading messages…</string>
     <string name="chats_messages_empty_title">No messages yet</string>
     <string name="chats_messages_empty_subtitle">Write the first message</string>

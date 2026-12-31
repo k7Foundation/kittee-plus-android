@@ -13,24 +13,16 @@ import ru.kittee.plus.R
 import ru.kittee.plus.ui.i18n.AppLocale
 import kotlin.math.roundToInt
 
-/**
- * Настройки Kittee Lab и определение возможностей устройства для 3D-эмодзи.
- *
- * Правила:
- *  - по умолчанию везде используется системный Noto Color Emoji;
- *  - на устройствах с 8 ГБ ОЗУ и больше 3D-эмодзи (Noto 3D Emoji) включены автоматически;
- *  - на устройствах с больше чем 4 ГБ ОЗУ 3D-эмодзи можно включить вручную в Lab;
- *  - на устройствах с 4 ГБ ОЗУ и меньше 3D-эмодзи недоступны.
- */
+/** Kittee Lab. Watch on memory-constrained devices requires explicit opt-in. */
 object LabPrefs {
     const val PREFS_NAME = "kittee_lab"
     const val KEY_THREE_D_EMOJI = "three_d_emoji_enabled"
+    const val KEY_WATCH_EMOJI = "watch_emoji_experiment"
     const val KEY_FUN_HIDE_ALL_STRINGS = "fun_hide_all_strings"
 
-    private const val FOUR_GB = 4L * 1024L * 1024L * 1024L
-    // 8-гигабайтные устройства сообщают totalMem около 7.3–7.8 ГБ,
-    // 6-гигабайтные — около 5.5–5.8 ГБ, поэтому порог 7 ГБ их надёжно разделяет.
-    private const val EIGHT_GB_THRESHOLD = 7_000_000_000L
+    // Legacy Android reports usable RAM after hardware reservations. A 6 GB phone
+    // typically reports 5.5–5.8 GB, while a 4 GB phone reports less than 4 GiB.
+    private const val SIX_GB_REPORTED = 5_000_000_000L
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -41,6 +33,10 @@ object LabPrefs {
             ?: return 0L
         val info = ActivityManager.MemoryInfo()
         manager.getMemoryInfo(info)
+        // Some vendors report totalMem again when no advertised capacity is available.
+        if (android.os.Build.VERSION.SDK_INT >= 34 && info.advertisedMem > info.totalMem) {
+            return info.advertisedMem
+        }
         return info.totalMem
     }
 
@@ -50,54 +46,42 @@ object LabPrefs {
         return manager.isLowRamDevice
     }
 
-    /** 3D-эмодзи доступны только на устройствах с ОЗУ больше 4 ГБ (и не low-RAM). */
-    fun supportsThreeDEmoji(context: Context): Boolean =
-        canUseThreeDEmoji(totalRamBytes(context), isLowRamDevice(context))
+    enum class EmojiMode { COLOR, WATCH, PHONE }
 
-    /** На устройствах с 8 ГБ ОЗУ и больше 3D-эмодзи включены по умолчанию. */
-    fun defaultThreeDEmoji(context: Context): Boolean =
-        supportsThreeDEmoji(context) && isEightGbPlus(totalRamBytes(context))
+    fun supportsThreeDEmoji(context: Context): Boolean = totalRamBytes(context) > 0L
 
-    /**
-     * Итоговое состояние 3D-эмодзи:
-     * явный выбор пользователя в Lab, иначе значение по умолчанию (8 ГБ+ — включено,
-     * больше 4 ГБ — выключено, 4 ГБ и меньше — всегда выключено).
-     */
-    fun isThreeDEmojiEnabled(context: Context): Boolean {
+    fun isWatchExperiment(totalRamBytes: Long): Boolean =
+        totalRamBytes in 1L until SIX_GB_REPORTED
+
+    fun defaultThreeDEmoji(context: Context): Boolean = totalRamBytes(context) >= SIX_GB_REPORTED
+
+    // Keep the experimental option separate from a preference restored from a larger phone.
+    private fun emojiKey(context: Context): String =
+        if (isWatchExperiment(totalRamBytes(context))) KEY_WATCH_EMOJI else KEY_THREE_D_EMOJI
+
+    fun emojiMode(totalRamBytes: Long, manual: Boolean?, watchOptIn: Boolean): EmojiMode = when {
+        totalRamBytes <= 0 -> EmojiMode.COLOR
+        isWatchExperiment(totalRamBytes) -> if (watchOptIn) EmojiMode.WATCH else EmojiMode.COLOR
+        manual == false -> EmojiMode.COLOR
+        else -> EmojiMode.PHONE
+    }
+
+    fun emojiMode(context: Context): EmojiMode {
         val prefs = prefs(context)
-        val override = if (prefs.contains(KEY_THREE_D_EMOJI)) {
-            prefs.getBoolean(KEY_THREE_D_EMOJI, false)
-        } else {
-            null
-        }
-        return resolveThreeDEmoji(totalRamBytes(context), isLowRamDevice(context), override)
+        val manual = if (prefs.contains(KEY_THREE_D_EMOJI)) prefs.getBoolean(KEY_THREE_D_EMOJI, false) else null
+        return emojiMode(totalRamBytes(context), manual, prefs.getBoolean(KEY_WATCH_EMOJI, false))
     }
 
-    // Чистые функции без Android-зависимостей — покрыты юнит-тестами.
+    fun isThreeDEmojiEnabled(context: Context): Boolean = emojiMode(context) != EmojiMode.COLOR
 
-    fun canUseThreeDEmoji(totalRamBytes: Long, lowRam: Boolean): Boolean =
-        !lowRam && totalRamBytes > FOUR_GB
-
-    fun isEightGbPlus(totalRamBytes: Long): Boolean =
-        totalRamBytes >= EIGHT_GB_THRESHOLD
-
-    fun resolveThreeDEmoji(totalRamBytes: Long, lowRam: Boolean, override: Boolean?): Boolean {
-        if (!canUseThreeDEmoji(totalRamBytes, lowRam)) return false
-        return override ?: isEightGbPlus(totalRamBytes)
-    }
-
-    /** Явный выбор пользователя в Lab; `null` сбрасывает к значению по умолчанию. */
     fun setThreeDEmojiEnabled(context: Context, enabled: Boolean?) {
-        val editor = prefs(context).edit()
-        if (enabled == null) {
-            editor.remove(KEY_THREE_D_EMOJI)
-        } else {
-            editor.putBoolean(KEY_THREE_D_EMOJI, enabled)
-        }
-        editor.apply()
+        val key = emojiKey(context)
+        prefs(context).edit().apply {
+            if (enabled == null) remove(key) else putBoolean(key, enabled)
+        }.apply()
     }
 
-    fun hasOverride(context: Context): Boolean = prefs(context).contains(KEY_THREE_D_EMOJI)
+    fun hasOverride(context: Context): Boolean = prefs(context).contains(emojiKey(context))
 
     // «Забавные настройки»: скрыть все строки интерфейса вне Lab.
 

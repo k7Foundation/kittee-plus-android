@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="auth_login_title">Sign in to your account</string>
+    <string name="auth_options">More sign-in options</string>
     <string name="auth_instance_label">Instance: %1$s</string>
     <string name="auth_client_label">%1$s client</string>
     <string name="auth_login_tab">Sign in</string>

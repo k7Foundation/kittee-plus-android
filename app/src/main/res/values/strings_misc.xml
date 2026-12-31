@@ -67,6 +67,7 @@
     <string name="app_session_expired">Session expired — please sign in again.</string>
     <string name="app_server_no_token">Server did not issue a session token</string>
     <string name="app_verify_sent_to">Verification email sent to %1$s</string>
+    <string name="app_invalid_verify_link">Check the link and select the server that sent the email.</string>
     <string name="app_verify_needed">Verify your email to sign in</string>
     <string name="app_account_created">Account created! Signing in…</string>
     <string name="app_verify_resent">Email sent again. Check your inbox.</string>

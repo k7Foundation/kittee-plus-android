@@ -41,8 +41,8 @@ android {
         applicationId = "ru.kittee.plus"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = providers.gradleProperty("kitteeVersionCode").orNull?.toInt() ?: 1
+        versionName = if (releaseTag == "dev") "1.0" else releaseTag.removePrefix("v")
 
         buildConfigField("String", "RELEASE_TAG", "\"${releaseTag.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
 

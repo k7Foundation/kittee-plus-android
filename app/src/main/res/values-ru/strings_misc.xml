@@ -67,6 +67,7 @@
     <string name="app_session_expired">Сессия истекла — войдите снова.</string>
     <string name="app_server_no_token">Сервер не выдал токен сессии</string>
     <string name="app_verify_sent_to">Письмо для подтверждения отправлено на %1$s</string>
+    <string name="app_invalid_verify_link">Проверьте ссылку и выберите сервер, который отправил письмо.</string>
     <string name="app_verify_needed">Подтвердите почту, чтобы войти в аккаунт</string>
     <string name="app_account_created">Аккаунт создан! Выполняем вход…</string>
     <string name="app_verify_resent">Письмо отправлено повторно. Проверьте почту.</string>

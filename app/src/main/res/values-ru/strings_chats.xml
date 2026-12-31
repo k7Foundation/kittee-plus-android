@@ -16,6 +16,7 @@
     <string name="chats_refresh_messages">Обновить сообщения</string>
     <string name="chats_message_hint">Сообщение…</string>
     <string name="chats_send">Отправить сообщение</string>
+    <string name="chats_refresh_failed">Не удалось обновить историю чата.</string>
     <string name="chats_messages_loading">Загружаем сообщения…</string>
     <string name="chats_messages_empty_title">Сообщений пока нет</string>
     <string name="chats_messages_empty_subtitle">Напишите первое сообщение</string>

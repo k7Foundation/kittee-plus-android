@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Flag
@@ -51,9 +53,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
@@ -61,11 +65,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,25 +80,28 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 import ru.kittee.plus.R
 import ru.kittee.plus.data.AppInstance
 import ru.kittee.plus.data.CommentDto
@@ -107,8 +116,8 @@ import ru.kittee.plus.data.formatUtc
 import ru.kittee.plus.data.userMessage
 import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.FeedViewModel
-import ru.kittee.plus.ui.components.InitialAvatar
 import ru.kittee.plus.ui.components.InfoBanner
+import ru.kittee.plus.ui.components.InitialAvatar
 import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeError
@@ -125,7 +134,6 @@ import ru.kittee.plus.ui.components.WysiwygEditor
 import ru.kittee.plus.ui.components.rememberEmojiStyled
 import ru.kittee.plus.ui.i18n.AppLocale
 import ru.kittee.plus.ui.i18n.tr
-import kotlinx.serialization.json.JsonPrimitive
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -303,158 +311,147 @@ fun FeedScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComposePostSheet(
+    author: UserDto?,
+    body: String,
+    onBodyChange: (String) -> Unit,
+    uris: List<Uri>,
+    onImagesChange: (List<Uri>) -> Unit,
     api: KitteeApi,
     repo: KitteeRepository,
     onDismiss: () -> Unit,
     onPosted: () -> Unit
 ) {
-    var body by remember { mutableStateOf("") }
-    var uris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 4)
     ) { picked ->
-        uris = (uris + picked).distinct().take(4)
+        onImagesChange((uris + picked).distinct().take(4))
     }
 
-    Dialog(
+    val busy by rememberUpdatedState(posting)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !busy }
+    )
+    val focus = LocalFocusManager.current
+
+    fun publish() {
+        if (posting || (body.isBlank() && uris.isEmpty())) return
+        focus.clearFocus()
+        posting = true
+        error = null
+        scope.launch {
+            try {
+                val imageIds = uris.map { repo.uploadImage(it) }
+                api.createPost(body.trim(), imageIds, markdown = true)
+                onPosted()
+                onDismiss()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                error = e.userMessage()
+            } finally {
+                posting = false
+            }
+        }
+    }
+
+    ModalBottomSheet(
         onDismissRequest = { if (!posting) onDismiss() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        dragHandle = null
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                topBar = {
-                    TopAppBar(
-                        title = { Text(tr(R.string.feed_new_post_title)) },
-                        navigationIcon = {
-                            IconButton(onClick = { if (!posting) onDismiss() }) {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    contentDescription = tr(R.string.common_close)
-                                )
-                            }
-                        }
-                    )
-                }
-            ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            Text(
-                tr(R.string.feed_new_post_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(12.dp))
-            WysiwygEditor(
-                value = body,
-                onValueChange = { body = it; error = null },
-                placeholder = tr(R.string.feed_post_hint),
-                minLines = 12,
-                maxLines = Int.MAX_VALUE,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss, enabled = !posting) {
+                    Icon(Icons.Rounded.Close, contentDescription = tr(R.string.common_close))
+                }
+                Text(
+                    tr(R.string.feed_new_post_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Button(
+                    onClick = ::publish,
+                    enabled = !posting && (body.isNotBlank() || uris.isNotEmpty()),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    if (posting) {
+                        LoadingIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
+                    } else {
+                        Text(tr(R.string.common_publish))
+                    }
+                }
+            }
+            val login = author?.login.orEmpty()
+            val name = author?.displayName?.ifBlank { null } ?: login
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                InitialAvatar(name, author?.avatarUrl, size = 42.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("@$login", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (uris.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(uris.size) { index ->
-                        val uri = uris[index]
-                        Box(modifier = Modifier.size(96.dp)) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(uris, key = { it.toString() }) { uri ->
+                        Box(Modifier.size(80.dp)) {
                             AsyncImage(
                                 model = uri,
                                 contentDescription = tr(R.string.common_selected_image),
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium)
+                                modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.large)
                             )
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
-                                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(26.dp)
+                            IconButton(
+                                enabled = !posting,
+                                onClick = { onImagesChange(uris - uri) },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.align(Alignment.TopEnd)
                             ) {
-                                IconButton(
-                                    onClick = { uris = uris.filterIndexed { i, _ -> i != index } },
-                                    modifier = Modifier.size(26.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = tr(R.string.common_remove_image), modifier = Modifier.size(16.dp))
-                                }
+                                Icon(Icons.Rounded.Close, tr(R.string.common_remove_image), modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
             }
-            OutlinedButton(
-                onClick = {
-                    if (uris.size >= 4) {
-                        error = AppLocale.get(R.string.common_max_images)
-                    } else {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            error?.let { InfoBanner(it, isError = true) }
+            if (posting) {
+                Text(tr(if (uris.isEmpty()) R.string.common_publishing else R.string.common_publishing_upload))
+            }
+            WysiwygEditor(
+                value = body,
+                onValueChange = { if (!posting) { onBodyChange(it); error = null } },
+                placeholder = tr(R.string.feed_post_hint),
+                modifier = Modifier.weight(1f),
+                attachment = {
+                    FilledTonalIconButton(
+                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        enabled = !posting && uris.size < 4
+                    ) {
+                        Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = tr(R.string.common_attach_images, uris.size))
                     }
-                },
-                enabled = !posting && uris.size < 4,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(tr(R.string.common_attach_images, uris.size))
-            }
-            val err = error
-            if (!err.isNullOrBlank()) {
-                Spacer(Modifier.height(10.dp))
-                InfoBanner(err, isError = true)
-            }
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    scope.launch {
-                        posting = true
-                        error = null
-                        try {
-                            val imageIds = uris.map { repo.uploadImage(it) }
-                            api.createPost(body.trim(), imageIds, markdown = true)
-                            posting = false
-                            onPosted()
-                            onDismiss()
-                        } catch (e: Exception) {
-                            posting = false
-                            error = e.userMessage()
-                        }
-                    }
-                },
-                enabled = !posting && (body.isNotBlank() || uris.isNotEmpty()),
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth().height(54.dp)
-            ) {
-                if (posting) {
-                    LoadingIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(if (uris.isNotEmpty()) tr(R.string.common_publishing_upload) else tr(R.string.common_publishing))
-                } else {
-                    Text(tr(R.string.common_publish))
+                    if (uris.isNotEmpty()) Text("${uris.size}/4", style = MaterialTheme.typography.labelMedium)
                 }
-            }
-        }
-            }
+            )
         }
     }
 }

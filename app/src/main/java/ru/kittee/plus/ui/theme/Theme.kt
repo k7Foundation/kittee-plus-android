@@ -20,12 +20,17 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ru.kittee.plus.data.AppSettings
+import ru.kittee.plus.data.EmojiDownload
 import ru.kittee.plus.data.LabPrefs
+import ru.kittee.plus.data.emojiDownload
 import ru.kittee.plus.ui.i18n.LocalHideAllStrings
 
 /** Формы M3 Expressive: крупные скругления для акцентных поверхностей. */
@@ -37,6 +42,8 @@ val KitteeShapes = Shapes(
     extraLarge = RoundedCornerShape(36.dp)
 )
 
+internal val LocalEmojiDownload = compositionLocalOf { EmojiDownload() }
+
 @Composable
 fun KitteePlusTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -47,15 +54,15 @@ fun KitteePlusTheme(
     // Тема подписана на настройку 3D-эмодзи из Lab: переключатель в Lab сразу
     // пересобирает типографику, без перезапуска приложения.
     val prefs = remember(context) { LabPrefs.prefs(context) }
-    val use3DEmoji = remember(context) { mutableStateOf(LabPrefs.isThreeDEmojiEnabled(context)) }
+    val emojiMode = remember(context) { mutableStateOf(LabPrefs.emojiMode(context)) }
     // «Забавные настройки»: скрытие всех строк интерфейса вне Lab.
     val hideStrings = remember(context) { mutableStateOf(LabPrefs.isHideAllStringsEnabled(context)) }
     val settingsPrefs = remember(context) { AppSettings.prefs(context) }
     val amoled = remember(context) { mutableStateOf(AppSettings.isAmoledEnabled(context)) }
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == LabPrefs.KEY_THREE_D_EMOJI) {
-                use3DEmoji.value = LabPrefs.isThreeDEmojiEnabled(context)
+            if (key == null || key == LabPrefs.KEY_THREE_D_EMOJI || key == LabPrefs.KEY_WATCH_EMOJI) {
+                emojiMode.value = LabPrefs.emojiMode(context)
             }
             if (key == null || key == LabPrefs.KEY_FUN_HIDE_ALL_STRINGS) {
                 hideStrings.value = LabPrefs.isHideAllStringsEnabled(context)
@@ -75,12 +82,15 @@ fun KitteePlusTheme(
     }
     // Любая ошибка загрузки кастомных шрифтов на конкретном устройстве/OEM не должна
     // ронять приложение — в этом случае откатываемся на стандартную типографику Material.
-    val typography = remember(context, use3DEmoji.value) {
-        runCatching { kitteeTypography(context, use3DEmoji.value) }.getOrDefault(Typography())
+    val download = key(emojiMode.value) {
+        val stream = remember(context) { emojiDownload(context.applicationContext, emojiMode.value) }
+        stream.collectAsState(initial = EmojiDownload()).value
     }
-    val emojiFontFamily = remember(context, use3DEmoji.value) {
-        runCatching { kitteeEmojiFontFamily(context, use3DEmoji.value) }.getOrDefault(androidx.compose.ui.text.font.FontFamily.Default)
+    val families = remember(context, download.file) { KitteeFontFamilies(context, download.file) }
+    val typography = remember(families) {
+        runCatching { kitteeTypography(families) }.getOrDefault(Typography())
     }
+    val emojiFontFamily = families.emojiFontFamily
     val colorScheme = when {
         amoled.value -> KitteeAmoledColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
@@ -92,6 +102,7 @@ fun KitteePlusTheme(
 
     CompositionLocalProvider(
         LocalHideAllStrings provides hideStrings.value,
+        LocalEmojiDownload provides download,
         LocalEmojiFontFamily provides emojiFontFamily
     ) {
         MaterialExpressiveTheme(

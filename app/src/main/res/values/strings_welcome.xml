@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_setup">Make Kittee Plus yours</string>
+    <string name="welcome_updated">What’s new</string>
+    <string name="welcome_changes">See formatting as you type and find settings more easily in your profile. Try the new emoji below.</string>
+    <string name="welcome_watch">Watch · 36 MB · experimental</string>
+    <string name="welcome_amoled">Use a black background instead of the system theme</string>
+    <string name="welcome_done">Done</string>
+</resources>

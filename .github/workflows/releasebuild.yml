@@ -1,0 +1,137 @@
+name: releasebuild
+run-name: Kittee Plus ${{ inputs.tag }} · ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. 1.0 or v1.0.1'
+        type: string
+        required: true
+      publish:
+        description: 'Create a public GitHub Release with this APK'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kittee-release
+  cancel-in-progress: false
+
+jobs:
+  releasebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Validate release tag
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::Expected a version such as 1.0 or v1.0.1"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Android platform
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-37.0" "platform-tools" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission to Gradle wrapper
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+
+      - name: Build signed release APK
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KITTEE_RELEASE_KEYSTORE_BASE64 }}
+          KITTEE_KEYSTORE_PASSWORD: ${{ secrets.KITTEE_RELEASE_STORE_PASSWORD }}
+          KITTEE_KEY_ALIAS: ${{ secrets.KITTEE_RELEASE_KEY_ALIAS }}
+          KITTEE_KEY_PASSWORD: ${{ secrets.KITTEE_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Missing KITTEE_RELEASE_KEYSTORE_BASE64}"
+          : "${KITTEE_KEYSTORE_PASSWORD:?Missing KITTEE_RELEASE_STORE_PASSWORD}"
+          : "${KITTEE_KEY_ALIAS:?Missing KITTEE_RELEASE_KEY_ALIAS}"
+          : "${KITTEE_KEY_PASSWORD:?Missing KITTEE_RELEASE_KEY_PASSWORD}"
+          export KITTEE_KEYSTORE_FILE="$RUNNER_TEMP/kittee-release.jks"
+          trap 'rm -f -- "$KITTEE_KEYSTORE_FILE"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KITTEE_KEYSTORE_FILE"
+          unset KEYSTORE_BASE64
+          ./gradlew :app:assembleRelease --no-daemon --console=plain \
+            -PkitteeReleaseTag="$RELEASE_TAG" -PkitteeVersionCode="$((GITHUB_RUN_NUMBER + 1))"
+
+      - name: Verify signed release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$apk" ]; then
+            echo "Signed release APK not found: $apk" >&2
+            exit 1
+          fi
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          ZIPALIGN="$(find "$SDK_ROOT/build-tools" -name zipalign -type f | sort -V | tail -n 1)"
+          echo "Using apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$apk"
+          certs="$("$APKSIGNER" verify --print-certs "$apk")"
+          if ! printf '%s' "$certs" | grep -q "CN=Kittee Foundation"; then
+            echo "APK is not signed with the Kittee release key" >&2
+            exit 1
+          fi
+          "$ZIPALIGN" -c -v 4 "$apk" >/dev/null
+          unzip -t "$apk" >/dev/null
+          echo "APK verified successfully ($(stat -c%s "$apk") bytes)"
+
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kittee-plus-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+  publish:
+    if: inputs.publish
+    needs: releasebuild
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v4
+        with:
+          name: kittee-plus-release-apk
+          path: dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          mv dist/app-release.apk "dist/kittee-plus-$RELEASE_TAG.apk"
+          gh release create "$RELEASE_TAG" "dist/kittee-plus-$RELEASE_TAG.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes

@@ -12,10 +12,13 @@ import android.graphics.fonts.Font as PlatformFont
 import android.graphics.fonts.FontFamily as PlatformFontFamily
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.EmojiSupportMatch
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import java.io.File
 
 /** Цветное семейство эмодзи, выбранное с учётом настройки 3D-эмодзи. */
 val LocalEmojiFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
@@ -30,13 +33,13 @@ val LocalEmojiFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Def
  *    используется лишь как аварийный fallback, если не загрузились оба ассета.
  *
  * Шрифты собираются в один [Typeface] через [Typeface.CustomFallbackBuilder]:
- * Android берёт глифы из Google Sans Flex, для кириллицы переключается на Roboto Flex,
- * а для эмодзи — на Noto 3D Emoji (если он включён) или встроенный Noto Color Emoji.
+ * Для всех языков порядок один: Google Sans Flex, затем Roboto Flex для кириллицы,
+ * затем выбранные семейства эмодзи.
  * Начертание задаётся осью `wght` вариативного шрифта.
  */
 private const val GOOGLE_SANS_FLEX_ASSET = "fonts/GoogleSansFlex.ttf"
 private const val ROBOTO_FLEX_ASSET = "fonts/RobotoFlex.ttf"
-private const val NOTO_3D_EMOJI_ASSET = "fonts/Noto-3D-watch.ttf"
+
 private const val NOTO_COLOR_EMOJI_ASSET = "fonts/NotoColorEmoji.ttf"
 private const val ROND_VALUE = 100
 
@@ -63,18 +66,18 @@ private fun kitteeTypeface(
         .build()
 }
 
-private class KitteeFontFamilies(context: Context, useThreeDEmoji: Boolean) {
+internal class KitteeFontFamilies(
+    context: Context,
+    emojiFile: File?
+) {
     private val appContext = context.applicationContext
     private val cache = mutableMapOf<Int, FontFamily>()
 
-    // Noto 3D Emoji — тяжёлый bitmap-шрифт (~35 МБ) и подключается только по явному
-    // разрешению (Lab / 8 ГБ+ ОЗУ). Обычные эмодзи — встроенный Noto Color Emoji,
-    // а не системный шрифт; если 3D включён и загрузился, он идёт первым.
     private val emojiFamilies: List<PlatformFontFamily> by lazy {
         buildList {
-            if (useThreeDEmoji) {
+            if (emojiFile != null) {
                 runCatching {
-                    val emojiFont = PlatformFont.Builder(appContext.assets, NOTO_3D_EMOJI_ASSET).build()
+                    val emojiFont = PlatformFont.Builder(emojiFile).build()
                     PlatformFontFamily.Builder(emojiFont).build()
                 }.getOrNull()?.let { add(it) }
             }
@@ -108,11 +111,10 @@ private class KitteeFontFamilies(context: Context, useThreeDEmoji: Boolean) {
     }
 }
 
-fun kitteeEmojiFontFamily(context: Context, useThreeDEmoji: Boolean = false): FontFamily =
-    KitteeFontFamilies(context.applicationContext, useThreeDEmoji).emojiFontFamily
+internal fun kitteeWordmarkFont(context: Context): FontFamily =
+    KitteeFontFamilies(context, null).forWeight(FontWeight.Light)
 
-fun kitteeTypography(context: Context, useThreeDEmoji: Boolean = false): Typography {
-    val families = KitteeFontFamilies(context, useThreeDEmoji)
+internal fun kitteeTypography(families: KitteeFontFamilies): Typography {
 
     fun style(
         weight: FontWeight,
@@ -121,6 +123,8 @@ fun kitteeTypography(context: Context, useThreeDEmoji: Boolean = false): Typogra
         letterSpacing: Float = 0f
     ) = TextStyle(
         fontFamily = families.forWeight(weight),
+        // Android EmojiCompat would otherwise substitute the same emoji in both Lab modes.
+        platformStyle = PlatformTextStyle(emojiSupportMatch = EmojiSupportMatch.None),
         fontWeight = weight,
         fontSize = size.sp,
         lineHeight = lineHeight.sp,

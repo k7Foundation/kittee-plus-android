@@ -9,6 +9,7 @@ package ru.kittee.plus
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,13 +31,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.kittee.plus.R
+import ru.kittee.plus.data.LaunchExperience
+import ru.kittee.plus.data.LaunchScreen
+import ru.kittee.plus.ui.screens.WelcomeSettingsScreen
+import ru.kittee.plus.data.verificationTokenFor
 import ru.kittee.plus.ui.components.KitteeTextLogo
 import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.AppViewModelFactory
@@ -86,10 +94,14 @@ class MainActivity : ComponentActivity() {
 
     private fun handleDeepLink(intent: Intent?) {
         val uri = intent?.data ?: return
-        val isCustom = uri.scheme == "kitteeplus" && uri.host == "verify"
-        val isWeb = (uri.scheme == "https" || uri.scheme == "http") && uri.path?.startsWith("/verify") == true
-        if (!isCustom && !isWeb) return
-        val token = uri.getQueryParameter("token") ?: return
+        if (uri.scheme != "kitteeplus" && uri.scheme != "https") return
+        intent.data = null
+        val instance = (application as KitteeApp).container.repository.activeInstance()
+        val token = instance.verificationTokenFor(uri.toString())
+        if (token == null) {
+            Toast.makeText(this, R.string.app_invalid_verify_link, Toast.LENGTH_LONG).show()
+            return
+        }
         appViewModel.handleVerifyToken(token)
     }
 }
@@ -98,9 +110,18 @@ class MainActivity : ComponentActivity() {
 private fun AppRoot(container: AppContainer, app: AppViewModel) {
     val state by app.state.collectAsStateWithLifecycle()
     var authLegalDoc by rememberSaveable { mutableStateOf<String?>(null) }
+    val authScreens = rememberSaveableStateHolder()
+    val context = LocalContext.current
+    val launch = remember(context) { LaunchExperience(context) }
+    var intro by remember(launch) { mutableStateOf(launch.screen) }
+    val finishIntro = {
+        launch.finish()
+        intro = LaunchScreen.NONE
+    }
 
     when {
         state.initializing -> SplashScreen()
+        intro == LaunchScreen.UPDATED -> WelcomeSettingsScreen(updated = true, onContinue = finishIntro)
         authLegalDoc != null -> {
             LegalDocumentScreen(
                 api = container.api,
@@ -113,15 +134,18 @@ private fun AppRoot(container: AppContainer, app: AppViewModel) {
             if (verifyEmail != null) {
                 VerifyScreen(app = app, state = state)
             } else {
-                AuthScreen(
-                    app = app,
-                    state = state,
-                    onOpenLegal = { authLegalDoc = it }
-                )
+                authScreens.SaveableStateProvider(state.activeInstanceId) {
+                    AuthScreen(
+                        app = app,
+                        state = state,
+                        onOpenLegal = { authLegalDoc = it }
+                    )
+                }
             }
         }
         state.me == null -> SplashScreen(tr(R.string.splash_checking_session))
         state.me?.emailMissing == true -> EmailPromptScreen(app = app, state = state)
+        intro == LaunchScreen.SETUP -> WelcomeSettingsScreen(updated = false, onContinue = finishIntro)
         else -> ScopedViewModelStore {
             MainScreen(container = container, app = app, state = state)
         }

@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="auth_login_title">Войдите в аккаунт</string>
+    <string name="auth_options">Другие действия при входе</string>
     <string name="auth_instance_label">Инстанс: %1$s</string>
     <string name="auth_client_label">Клиент %1$s</string>
     <string name="auth_login_tab">Вход</string>
     <string name="auth_register_tab">Регистрация</string>
     <string name="auth_registration_disabled">Регистрация на этом инстансе отключена</string>
     <string name="auth_terms_notice">Прочитайте условия использования перед тем как создать аккаунт</string>
-    <string name="auth_login_label">Логин или email</string>
+    <string name="auth_login_label">Логин/Почта</string>
     <string name="auth_login_hint">Логин (3–32 символа, a-z, 0-9, _)</string>
     <string name="auth_password">Пароль</string>
     <string name="auth_password_hint">Пароль (минимум 8 символов)</string>

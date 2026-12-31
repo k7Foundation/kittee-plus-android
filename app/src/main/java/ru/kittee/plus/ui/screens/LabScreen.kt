@@ -6,6 +6,7 @@
 
 package ru.kittee.plus.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,9 +48,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ru.kittee.plus.R
 import ru.kittee.plus.data.LabPrefs
 import ru.kittee.plus.ui.components.InfoBanner
+import ru.kittee.plus.ui.theme.LocalEmojiDownload
+import ru.kittee.plus.ui.theme.LocalEmojiFontFamily
 
 /**
  * Kittee Lab — скрытое меню экспериментальных функций.
@@ -66,6 +69,8 @@ fun LabScreen(onBack: () -> Unit) {
     val default3D = remember(context) { LabPrefs.defaultThreeDEmoji(context) }
     val ramBytes = remember(context) { LabPrefs.totalRamBytes(context) }
     val ramText = remember(ramBytes) { LabPrefs.formatRam(ramBytes) }
+    val watchExperiment = LabPrefs.isWatchExperiment(ramBytes)
+    val download = LocalEmojiDownload.current
     val lowRam = remember(context) { LabPrefs.isLowRamDevice(context) }
     var enabled by remember(context) { mutableStateOf(LabPrefs.isThreeDEmojiEnabled(context)) }
     var overridden by remember(context) { mutableStateOf(LabPrefs.hasOverride(context)) }
@@ -149,7 +154,11 @@ fun LabScreen(onBack: () -> Unit) {
                     )
                     LabInfoRow(
                         stringResource(R.string.lab_currently_using),
-                        if (enabled) "Noto 3D Emoji" else "Noto Color Emoji"
+                        when {
+                            !enabled || download.file == null -> "Noto Color Emoji"
+                            watchExperiment -> "Noto 3D Emoji · Watch"
+                            else -> "Noto 3D Emoji · 192"
+                        }
                     )
                 }
             }
@@ -179,12 +188,12 @@ fun LabScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                stringResource(R.string.lab_3d_title),
+                                stringResource(if (watchExperiment) R.string.lab_watch_title else R.string.lab_3d_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                stringResource(R.string.lab_3d_subtitle),
+                                stringResource(if (watchExperiment) R.string.lab_3d_subtitle else R.string.lab_phone_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -206,10 +215,18 @@ fun LabScreen(onBack: () -> Unit) {
                         !supports3D -> InfoBanner(
                             text = stringResource(R.string.lab_3d_unavailable)
                         )
-                        else -> InfoBanner(
-                            text = stringResource(
-                                if (default3D) R.string.lab_3d_default_on else R.string.lab_3d_manual
-                            )
+                        watchExperiment -> InfoBanner(text = stringResource(R.string.lab_watch_manual))
+                        else -> InfoBanner(text = stringResource(R.string.lab_3d_default_on))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    EmojiSample()
+
+                    if (enabled && download.file == null) {
+                        Text(
+                            if (download.failed) stringResource(R.string.emoji_download_failed)
+                            else stringResource(R.string.emoji_downloading, download.progress),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
 
@@ -232,7 +249,7 @@ fun LabScreen(onBack: () -> Unit) {
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    stringResource(R.string.lab_3d_warning),
+                                    stringResource(if (watchExperiment) R.string.lab_3d_warning else R.string.lab_phone_warning),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -362,5 +379,23 @@ private fun LabInfoRow(label: String, value: String) {
             maxLines = 1,
             textAlign = TextAlign.End
         )
+    }
+}
+
+@Composable
+internal fun EmojiSample(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        for (emoji in listOf("😺", "🥳", "👋🏽", "❤️", "🌍", "🚀")) {
+            Text(
+                emoji,
+                fontFamily = LocalEmojiFontFamily.current,
+                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 26.sp,
+                maxLines = 1
+            )
+        }
     }
 }

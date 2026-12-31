@@ -39,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DrawerState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,17 +66,15 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +107,7 @@ import ru.kittee.plus.data.userMessage
 import ru.kittee.plus.ui.AppUiState
 import ru.kittee.plus.ui.AppViewModel
 import ru.kittee.plus.ui.components.InfoBanner
+import ru.kittee.plus.ui.components.InitialAvatar
 import ru.kittee.plus.ui.components.KitteeBadges
 import ru.kittee.plus.ui.components.KitteeEmpty
 import ru.kittee.plus.ui.components.KitteeLoading
@@ -128,6 +129,8 @@ import ru.kittee.plus.ui.i18n.tr
  */
 @Composable
 fun ProfileScreen(
+    drawerState: DrawerState,
+    bottomBar: @Composable () -> Unit,
     api: KitteeApi,
     app: AppViewModel,
     state: AppUiState,
@@ -153,7 +156,7 @@ fun ProfileScreen(
     var loadError by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
 
-    var showSheet by remember { mutableStateOf(false) }
+    fun closeSettings() { scope.launch { drawerState.close() } }
     var showLanguage by remember { mutableStateOf(false) }
     var showEditName by remember { mutableStateOf(false) }
     var showEditEmail by remember { mutableStateOf(false) }
@@ -271,317 +274,295 @@ fun ProfileScreen(
         }
     }
 
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    LaunchedEffect(showSheet) {
-        if (showSheet) drawerState.open() else drawerState.close()
-    }
-    LaunchedEffect(drawerState.currentValue) {
-        if (drawerState.currentValue == DrawerValue.Closed) showSheet = false
-    }
-
     ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = showSheet,
+        gesturesEnabled = drawerState.isOpen,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(
+                drawerState = drawerState,
+                drawerContainerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        tr(R.string.profile_sheet_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { closeSettings() }) {
+                        Icon(Icons.Rounded.Close, contentDescription = tr(R.string.common_close))
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 28.dp)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
-                Text(tr(R.string.profile_sheet_title), style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "$displayName · @$login",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    tr(R.string.profile_sheet_account),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-                )
-                Card(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        ListItem(
-                            headlineContent = {
-                                Text(
-                                    email ?: tr(R.string.profile_sheet_change_email_empty),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            },
-                            supportingContent = {
-                                if (email != null) {
-                                    Text(
-                                        tr(if (emailVerified) R.string.profile_sheet_email_verified else R.string.profile_email_not_verified),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (emailVerified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            },
-                            leadingContent = {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(22.dp))
-                                    }
-                                }
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Edit,
-                            title = tr(R.string.profile_display_name_title),
-                            subtitle = tr(R.string.profile_sheet_edit_name_subtitle),
-                            onClick = {
-                                showSheet = false
-                                showEditName = true
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Email,
-                            title = tr(R.string.profile_action_email),
-                            subtitle = when {
-                                email == null -> tr(R.string.profile_sheet_change_email_empty)
-                                !emailVerified -> tr(R.string.profile_sheet_change_email_unverified, email)
-                                else -> tr(R.string.profile_sheet_change_email_subtitle, email)
-                            },
-                            onClick = {
-                                showSheet = false
-                                showEditEmail = true
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Lock,
-                            title = tr(R.string.profile_change_password_title),
-                            subtitle = tr(R.string.profile_sheet_change_password_subtitle),
-                            onClick = {
-                                showSheet = false
-                                showChangePassword = true
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.PhotoCamera,
-                            title = tr(R.string.profile_sheet_change_avatar_title),
-                            subtitle = tr(R.string.profile_sheet_change_avatar_subtitle),
-                            onClick = {
-                                showSheet = false
-                                avatarPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.PhotoCamera,
-                            title = tr(R.string.profile_sheet_change_banner_title),
-                            subtitle = tr(R.string.profile_sheet_change_banner_subtitle),
-                            onClick = {
-                                showSheet = false
-                                bannerPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Translate,
-                            title = tr(R.string.language_menu_title),
-                            subtitle = tr(R.string.language_menu_subtitle, currentLanguageLabel()),
-                            onClick = {
-                                showSheet = false
-                                showLanguage = true
-                            }
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)
+                    ) {
+                        InitialAvatar(displayName, user.avatarUrl ?: me.avatarUrl, size = 54.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(displayName, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "@$login",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                }
+                    Spacer(Modifier.height(8.dp))
 
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    tr(R.string.profile_sheet_sections),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-                )
-                Card(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        ListItem(
-                            headlineContent = {
-                                Text(
-                                    tr(R.string.amoled_title),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    tr(R.string.amoled_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            leadingContent = {
-                                Surface(
-                                    shape = MaterialTheme.shapes.large,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.DarkMode, contentDescription = null, modifier = Modifier.size(22.dp))
-                                    }
-                                }
-                            },
-                            trailingContent = {
-                                var amoled by remember { mutableStateOf(AppSettings.isAmoledEnabled(context)) }
-                                Switch(
-                                    checked = amoled,
-                                    onCheckedChange = { value ->
-                                        amoled = value
-                                        AppSettings.setAmoledEnabled(context, value)
-                                    }
-                                )
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                        )
-                        ProfileMenuDivider()
-                        if (isAdmin) {
+                    Text(
+                        tr(R.string.profile_sheet_account),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                    )
+                    Card(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             ProfileMenuItem(
-                                icon = Icons.Rounded.AdminPanelSettings,
-                                title = tr(R.string.profile_menu_admin_title),
-                                subtitle = tr(R.string.profile_menu_admin_subtitle),
+                                icon = Icons.Rounded.Edit,
+                                title = tr(R.string.profile_display_name_title),
                                 onClick = {
-                                    showSheet = false
-                                    onOpenAdmin()
+                                    closeSettings()
+                                    showEditName = true
                                 }
                             )
                             ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Email,
+                                title = tr(R.string.profile_action_email),
+                                subtitle = when {
+                                    email == null -> tr(R.string.profile_sheet_change_email_empty)
+                                    !emailVerified -> tr(R.string.profile_sheet_change_email_unverified, email)
+                                    else -> email
+                                },
+                                onClick = {
+                                    closeSettings()
+                                    showEditEmail = true
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Lock,
+                                title = tr(R.string.profile_change_password_title),
+                                onClick = {
+                                    closeSettings()
+                                    showChangePassword = true
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.PhotoCamera,
+                                title = tr(R.string.profile_sheet_change_avatar_title),
+                                onClick = {
+                                    closeSettings()
+                                    avatarPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.PhotoCamera,
+                                title = tr(R.string.profile_sheet_change_banner_title),
+                                onClick = {
+                                    closeSettings()
+                                    bannerPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Translate,
+                                title = tr(R.string.language_menu_title),
+                                subtitle = tr(R.string.language_menu_subtitle, currentLanguageLabel()),
+                                onClick = {
+                                    closeSettings()
+                                    showLanguage = true
+                                }
+                            )
                         }
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Lock,
-                            title = tr(R.string.profile_menu_privacy_title),
-                            subtitle = tr(R.string.profile_menu_privacy_subtitle),
-                            onClick = {
-                                showSheet = false
-                                onOpenPrivacy()
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        tr(R.string.profile_sheet_sections),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                    )
+                    Card(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ListItem(
+                                headlineContent = {
+                                    Text(
+                                        tr(R.string.amoled_title),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(
+                                        tr(R.string.amoled_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                leadingContent = {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.large,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        contentColor = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.DarkMode, contentDescription = null, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
+                                },
+                                trailingContent = {
+                                    var amoled by remember { mutableStateOf(AppSettings.isAmoledEnabled(context)) }
+                                    Switch(
+                                        checked = amoled,
+                                        onCheckedChange = { value ->
+                                            amoled = value
+                                            AppSettings.setAmoledEnabled(context, value)
+                                        }
+                                    )
+                                },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                            )
+                            ProfileMenuDivider()
+                            if (isAdmin) {
+                                ProfileMenuItem(
+                                    icon = Icons.Rounded.AdminPanelSettings,
+                                    title = tr(R.string.profile_menu_admin_title),
+                                    subtitle = tr(R.string.profile_menu_admin_subtitle),
+                                    onClick = {
+                                        closeSettings()
+                                        onOpenAdmin()
+                                    }
+                                )
+                                ProfileMenuDivider()
                             }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.SupportAgent,
-                            title = tr(R.string.profile_menu_support_title),
-                            subtitle = tr(R.string.profile_menu_support_subtitle),
-                            onClick = {
-                                showSheet = false
-                                onOpenSupport()
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Key,
-                            title = tr(R.string.profile_menu_mcp_title),
-                            subtitle = tr(R.string.profile_menu_mcp_subtitle),
-                            onClick = {
-                                showSheet = false
-                                onOpenMcp()
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.SmartToy,
-                            title = tr(R.string.profile_menu_bots_title),
-                            subtitle = tr(R.string.profile_menu_bots_subtitle),
-                            onClick = {
-                                showSheet = false
-                                onOpenBots()
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Public,
-                            title = tr(R.string.profile_menu_instances_title),
-                            subtitle = tr(R.string.profile_menu_instances_subtitle),
-                            onClick = {
-                                showSheet = false
-                                onOpenInstances()
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Description,
-                            title = tr(R.string.profile_menu_legal_title),
-                            subtitle = tr(R.string.profile_menu_legal_subtitle),
-                            onClick = {
-                                showSheet = false
-                                onOpenLegal()
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Refresh,
-                            title = tr(R.string.update_menu_title),
-                            subtitle = if (updateChecking) {
-                                tr(R.string.update_menu_checking)
-                            } else {
-                                tr(R.string.update_menu_subtitle, BuildConfig.RELEASE_TAG)
-                            },
-                            onClick = {
-                                showSheet = false
-                                if (!updateChecking) {
-                                    scope.launch {
-                                        updateChecking = true
-                                        updateError = null
-                                        updateRelease = null
-                                        try {
-                                            updateRelease = api.latestRelease()
-                                        } catch (e: Exception) {
-                                            updateError = e.userMessage()
-                                        } finally {
-                                            updateChecking = false
-                                            showUpdateDialog = true
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Lock,
+                                title = tr(R.string.profile_menu_privacy_title),
+                                onClick = {
+                                    closeSettings()
+                                    onOpenPrivacy()
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.SupportAgent,
+                                title = tr(R.string.profile_menu_support_title),
+                                onClick = {
+                                    closeSettings()
+                                    onOpenSupport()
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Key,
+                                title = tr(R.string.profile_menu_mcp_title),
+                                subtitle = tr(R.string.profile_menu_mcp_subtitle),
+                                onClick = {
+                                    closeSettings()
+                                    onOpenMcp()
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.SmartToy,
+                                title = tr(R.string.profile_menu_bots_title),
+                                subtitle = tr(R.string.profile_menu_bots_subtitle),
+                                onClick = {
+                                    closeSettings()
+                                    onOpenBots()
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Public,
+                                title = tr(R.string.profile_menu_instances_title),
+                                onClick = {
+                                    closeSettings()
+                                    onOpenInstances()
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Description,
+                                title = tr(R.string.profile_menu_legal_title),
+                                onClick = {
+                                    closeSettings()
+                                    onOpenLegal()
+                                }
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Refresh,
+                                title = tr(R.string.update_menu_title),
+                                subtitle = if (updateChecking) {
+                                    tr(R.string.update_menu_checking)
+                                } else {
+                                    tr(R.string.update_menu_subtitle, BuildConfig.RELEASE_TAG)
+                                },
+                                onClick = {
+                                    closeSettings()
+                                    if (!updateChecking) {
+                                        scope.launch {
+                                            updateChecking = true
+                                            updateError = null
+                                            updateRelease = null
+                                            try {
+                                                updateRelease = api.latestRelease()
+                                            } catch (e: Exception) {
+                                                updateError = e.userMessage()
+                                            } finally {
+                                                updateChecking = false
+                                                showUpdateDialog = true
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        )
-                        ProfileMenuDivider()
-                        ProfileMenuItem(
-                            icon = Icons.Rounded.Logout,
-                            title = tr(R.string.profile_menu_logout_title),
-                            subtitle = tr(R.string.profile_menu_logout_subtitle),
-                            tint = MaterialTheme.colorScheme.error,
-                            onClick = {
-                                showSheet = false
-                                app.logout()
-                                onLoggedOut()
-                            }
-                        )
+                            )
+                            ProfileMenuDivider()
+                            ProfileMenuItem(
+                                icon = Icons.Rounded.Logout,
+                                title = tr(R.string.profile_menu_logout_title),
+                                tint = MaterialTheme.colorScheme.error,
+                                onClick = {
+                                    closeSettings()
+                                    app.logout()
+                                    onLoggedOut()
+                                }
+                            )
+                        }
                     }
-                }
                 }
             }
         }
     ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        bottomBar = bottomBar,
         topBar = {
             TopAppBar(
                 title = {
@@ -597,7 +578,7 @@ fun ProfileScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showSheet = true }) {
+                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -1064,8 +1045,8 @@ private fun InputDialog(
 @Composable
 private fun ProfileMenuDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant
+        modifier = Modifier.padding(start = 64.dp, end = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     )
 }
 
@@ -1073,27 +1054,23 @@ private fun ProfileMenuDivider() {
 private fun ProfileMenuItem(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     onClick: () -> Unit,
     tint: Color = MaterialTheme.colorScheme.primary
 ) {
     ListItem(
         headlineContent = {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (icon == Icons.Rounded.Logout) tint else MaterialTheme.colorScheme.onSurface)
         },
-        supportingContent = {
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        supportingContent = subtitle?.let { description ->
+            { Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         },
         leadingContent = {
             Surface(
-                shape = MaterialTheme.shapes.large,
+                shape = CircleShape,
                 color = tint.copy(alpha = 0.14f),
                 contentColor = tint,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(34.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))

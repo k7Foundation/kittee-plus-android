@@ -138,7 +138,7 @@ class KitteeRepository(private val context: Context) {
         .build()
 
     @Volatile
-    var onUnauthorized: (() -> Unit)? = null
+    var onUnauthorized: ((String, String) -> Unit)? = null
 
     @Volatile
     private var instances: List<AppInstance> = instanceStore.load()
@@ -163,7 +163,7 @@ class KitteeRepository(private val context: Context) {
     fun token(): String? = tokenStore.get(activeId)
     fun tokenFor(instanceId: String): String? = tokenStore.get(instanceId)
 
-    fun saveToken(token: String) = tokenStore.save(activeId, token)
+    fun saveToken(instanceId: String, token: String) = tokenStore.save(instanceId, token)
     fun clearToken() = tokenStore.remove(activeId)
 
     fun setActive(id: String) {
@@ -226,20 +226,22 @@ class KitteeRepository(private val context: Context) {
         return config
     }
 
-    private fun apiUrl(path: String): String {
+    private fun apiUrl(instance: AppInstance, path: String): String {
         return if (path.startsWith("http://") || path.startsWith("https://")) {
             path
         } else {
-            activeInstance().apiBaseUrl().trimEnd('/') + "/" + path.trimStart('/')
+            instance.apiBaseUrl().trimEnd('/') + "/" + path.trimStart('/')
         }
     }
 
     private fun builderFor(path: String, auth: Boolean): Request.Builder {
+        val instance = activeInstance()
         val builder = Request.Builder()
-            .url(apiUrl(path))
+            .url(apiUrl(instance, path))
             .header("Accept", "application/json")
         if (auth) {
-            token()?.let { builder.header("Authorization", "Bearer $it") }
+            builder.tag(AppInstance::class.java, instance)
+            tokenFor(instance.id)?.let { builder.header("Authorization", "Bearer $it") }
         }
         return builder
     }
@@ -258,7 +260,11 @@ class KitteeRepository(private val context: Context) {
                     val code = obj?.get("code")?.let { (it as? JsonPrimitive)?.contentOrNull }
                     val reason = obj?.get("reason")?.let { (it as? JsonPrimitive)?.contentOrNull }
                     val mutedUntil = obj?.get("muted_until")?.let { (it as? JsonPrimitive)?.contentOrNull }
-                    if (response.code == 401 && auth) onUnauthorized?.invoke()
+                    if (response.code == 401 && auth) {
+                        val instanceId = request.tag(AppInstance::class.java)?.id
+                        val bearer = request.header("Authorization")?.removePrefix("Bearer ")
+                        if (instanceId != null && bearer != null) onUnauthorized?.invoke(instanceId, bearer)
+                    }
                     throw ApiException(response.code, message, code, reason, mutedUntil)
                 }
             }
@@ -267,6 +273,16 @@ class KitteeRepository(private val context: Context) {
         } catch (e: IOException) {
             throw ApiException(0, AppLocale.get(R.string.err_network), null)
         }
+    }
+
+    // Validate a new session before replacing any stored credentials.
+    internal suspend fun loginGet(instance: AppInstance, token: String, path: String): JsonElement {
+        val request = Request.Builder()
+            .url(instance.apiBaseUrl().trimEnd('/') + path)
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer $token")
+            .build()
+        return execute(request, auth = false)
     }
 
     suspend fun request(
@@ -458,11 +474,18 @@ class KitteeApi(private val repo: KitteeRepository) {
         return decode(repo.request("POST", "/register", body, auth = false))
     }
 
-    suspend fun me(): UserDto {
-        val me = decode<UserDto>(repo.request("GET", "/me"))
+    suspend fun loginProfile(instance: AppInstance, token: String): UserDto =
+        loadMe { path -> repo.loginGet(instance, token, path) }
+
+    suspend fun me(): UserDto = loadMe { path -> repo.request("GET", path) }
+
+    private suspend fun loadMe(get: suspend (String) -> JsonElement): UserDto {
+        val me = decode<UserDto>(get("/me"))
         // `/me` отдаёт только `banner` (продвинутый баннер), а обычный `banner_url`
         // и полный набор полей живёт в `/users/{id}/profile` — объединяем ответы.
-        val profile = me.id?.let { id -> runCatching { userProfile(id) }.getOrNull() }
+        val profile = me.id?.let { id ->
+            runCatching { decodeProfile(get("/users/$id/profile")) }.getOrNull()
+        }
             ?: return me
         return me.copy(
             avatarUrl = me.avatarUrl?.takeIf { it.isNotBlank() } ?: profile.avatarUrl,
@@ -484,8 +507,10 @@ class KitteeApi(private val repo: KitteeRepository) {
         )
     }
 
-    suspend fun userProfile(id: Long): UserDto {
-        val root = repo.request("GET", "/users/$id/profile")
+    suspend fun userProfile(id: Long): UserDto =
+        decodeProfile(repo.request("GET", "/users/$id/profile"))
+
+    private fun decodeProfile(root: JsonElement): UserDto {
         val obj = root as? JsonObject
         val inner = (obj?.get("user") ?: obj?.get("profile") ?: obj?.get("data")) as? JsonObject
         return decode(inner ?: root)

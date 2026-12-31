@@ -16,6 +16,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import ru.kittee.plus.R
 import ru.kittee.plus.ui.i18n.AppLocale
 
@@ -58,6 +59,22 @@ data class AppInstance(
 ) {
     fun apiBaseUrl(): String = url.trimEnd('/') + "/" + apiBase.trim('/')
     fun rootUrl(): String = url.trimEnd('/')
+}
+
+internal fun AppInstance.verificationTokenFor(link: String): String? {
+    val root = rootUrl().toHttpUrlOrNull() ?: return null
+    if (!root.isHttps || root.username.isNotEmpty() || root.password.isNotEmpty()) return null
+    val endpoint = if (link.startsWith("kitteeplus://verify?")) {
+        // Legacy links carry no server identity. Never route them to a custom instance.
+        if (id != OFFICIAL_INSTANCE_ID || rootUrl() != OFFICIAL_INSTANCE_URL) return null
+        link.replaceFirst("kitteeplus://verify", "$OFFICIAL_INSTANCE_URL/verify")
+    } else link
+    val url = endpoint.toHttpUrlOrNull() ?: return null
+    val expected = root.newBuilder().addPathSegment("verify").build()
+    if (!url.isHttps || url.host != expected.host || url.port != expected.port ||
+        url.encodedPath != expected.encodedPath || url.username.isNotEmpty() || url.password.isNotEmpty()
+    ) return null
+    return url.queryParameterValues("token").singleOrNull()?.takeIf { it.isNotBlank() }
 }
 
 @Serializable

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_setup">Настройте Kittee Plus</string>
+    <string name="welcome_updated">Что нового</string>
+    <string name="welcome_changes">В редакторе сразу видно форматирование, а в профиле стало проще найти настройки. Попробуйте новый вид эмодзи.</string>
+    <string name="welcome_watch">Для часов · 36 МБ · эксперимент</string>
+    <string name="welcome_amoled">Чёрный фон вместо системной темы</string>
+    <string name="welcome_done">Готово</string>
+</resources>

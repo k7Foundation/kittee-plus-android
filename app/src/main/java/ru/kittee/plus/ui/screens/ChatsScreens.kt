@@ -320,7 +320,7 @@ fun ChatRoomScreen(
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val activeChat = ui.activeChat?.takeIf { it.id == chat.id } ?: chat
-    var text by remember { mutableStateOf("") }
+    val text = if (ui.activeChat?.id == chat.id) ui.draft else ""
     var reportTarget by remember { mutableStateOf<ReportTarget?>(null) }
     val listState = rememberLazyListState()
 
@@ -371,6 +371,12 @@ fun ChatRoomScreen(
                         .imePadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
+                    if (ui.messagesError != null && ui.messages.isNotEmpty()) {
+                        InfoBanner(tr(R.string.chats_refresh_failed), isError = true)
+                        TextButton(onClick = { viewModel.refreshMessages() }) {
+                            Text(tr(R.string.common_retry))
+                        }
+                    }
                     val err = ui.actionError
                     if (!err.isNullOrBlank()) {
                         InfoBanner(err, isError = true, modifier = Modifier.padding(bottom = 6.dp))
@@ -378,7 +384,7 @@ fun ChatRoomScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = text,
-                            onValueChange = { text = it; viewModel.clearActionError() },
+                            onValueChange = { viewModel.editDraft(chat.id, it) },
                             placeholder = { Text(tr(R.string.chats_message_hint)) },
                             shape = MaterialTheme.shapes.large,
                             maxLines = 4,
@@ -386,12 +392,7 @@ fun ChatRoomScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         IconButton(
-                            onClick = {
-                                val payload = text.trim()
-                                if (payload.isBlank() || ui.sending) return@IconButton
-                                text = ""
-                                viewModel.sendMessage(payload)
-                            },
+                            onClick = { viewModel.sendMessage(chat.id) },
                             enabled = text.isNotBlank() && !ui.sending,
                             modifier = Modifier.size(52.dp)
                         ) {
